@@ -1,0 +1,25 @@
+{
+  "name": "lutmanager-desktop",
+  "private": true,
+  "version": "0.13.2",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build:dev": "tsc && vite build --minify false --mode development",
+    "build": "tsc && vite build --mode production",
+    "preview": "vite preview",
+    "test": "node --test src/profile-view.test.mjs"
+  },
+  "dependencies": {
+    "@wailsio/runtime": "3.0.0-beta.34",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.31",
+    "@types/react-dom": "18.3.7",
+    "@vitejs/plugin-react": "6.1.2",
+    "typescript": "5.9.3",
+    "vite": "8.3.5"
+  }
+}

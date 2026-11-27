@@ -1,0 +1,22 @@
+LUT Manager 0.13.2
+
+Uruchom LUTManager-0.13.2-Setup-r2.exe i wybierz folder programu.
+Instalacja dotyczy bieżącego użytkownika i nie wymaga administratora.
+Program znajdziesz w menu Start. Skrót na pulpicie jest opcjonalny.
+
+Wymagania: Windows 10 lub 11 x64, Microsoft Edge WebView2 Runtime
+oraz zgodny sterownik Blackmagic MicroConverters. Sprawdzona wersja
+sterownika to 12.2.1.0. Instalator nie pobiera ani nie zmienia sterowników.
+WebView2 można pobrać ze strony Microsoft:
+https://developer.microsoft.com/microsoft-edge/webview2/
+
+Przed aktualizacją lub odinstalowaniem zamknij LUT Manager,
+również w zasobniku systemowym. Nie przerywaj wgrywania LUT-a.
+
+Profile, ustawienia i biblioteka są w %LOCALAPPDATA%\LUTManager.
+Aktualizacja i odinstalowanie zachowują te dane. Jeśli przenosisz program
+z wersji portable i używasz autostartu, wyłącz go przed przeniesieniem,
+a następnie włącz w zainstalowanej aplikacji.
+
+Program usuniesz w Ustawieniach Windows, w sekcji Aplikacje.
+Instalator nie zawiera prywatnych profili ani plików LUT.
