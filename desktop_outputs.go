@@ -14,7 +14,7 @@ import (
 // and LUT upload never call it or restore a locally remembered output choice.
 func (s *DesktopService) SetOutputLUT(serial, output string, enabled bool) error {
 	if output != "hdmi" && output != "sdi" {
-		return errors.New("Nieznane wyjście LUT")
+		return errors.New("Unknown LUT output")
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, 30*time.Second)
 	defer cancel()
@@ -33,7 +33,7 @@ func (s *DesktopService) SetOutputLUT(serial, output string, enabled bool) error
 		}
 	}
 	if !registered {
-		return errors.New("Konwerter nie jest zapisany")
+		return errors.New("The converter is not saved")
 	}
 	s.mu.RLock()
 	online := false
@@ -46,10 +46,10 @@ func (s *DesktopService) SetOutputLUT(serial, output string, enabled bool) error
 	blocked := s.uploadBlocked[serial] || s.uploads[serial].Running
 	s.mu.RUnlock()
 	if !online || blocked {
-		return errors.New("Konwerter jest niedostępny lub zajęty")
+		return errors.New("The converter is unavailable or busy")
 	}
 	if !exists || read.Outputs == nil {
-		return errors.New("Najpierw odczytaj stan wyjść konwertera")
+		return errors.New("Read the converter's output state first")
 	}
 	change := metadata.OutputChange{Output: output, Enabled: enabled, Expected: *read.Outputs, ExpiresAt: time.Now().UTC().Add(time.Minute)}
 	for _, f := range read.Fields {
@@ -72,11 +72,11 @@ func (s *DesktopService) SetOutputLUT(serial, output string, enabled bool) error
 		result.Report = read
 	} else {
 		if s.outputNative == nil {
-			return errors.New("Brak obsługi przełączników wyjść")
+			return errors.New("This converter does not support changing LUT outputs")
 		}
 		result, err = s.outputNative(ctx, serial, &change)
 		if err == nil && (result.Outputs == nil || !result.HandleClosed) {
-			err = errors.New("Nie potwierdzono stanu wyjść po operacji")
+			err = errors.New("Could not confirm the output state after the operation")
 		}
 	}
 	s.mu.Lock()
@@ -91,6 +91,6 @@ func (s *DesktopService) SetOutputLUT(serial, output string, enabled bool) error
 		fmt.Fprintf(s.log, "%s output_result %s\n", time.Now().UTC().Format(time.RFC3339), raw)
 	}
 	s.mu.Unlock()
-	s.record("LUT na wyjściu "+output, err)
+	s.record("LUT on output "+output, err)
 	return err
 }

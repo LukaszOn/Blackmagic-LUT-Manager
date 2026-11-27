@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type FormEvent } from 'react';
+import { createTranslator, type Language, type Translate } from './messages';
 import * as API from '../bindings/lutmanager/desktopservice';
 import './style.css';
 import ConverterArt from './ConverterArt';
@@ -14,14 +15,12 @@ type TrashEntry = { entry: { sha256: string; alias: string; source_name: string 
 type UploadJob = { profile: string; simulation: boolean; running: boolean; progress: { state: string; percent: number }; result?: { state: string; mode: string; name_confirmed?: boolean }; error?: string };
 type UploadPreview = { token: string; profile: string; alias: string; file: string; enabled: boolean };
 type Snapshot = {
-  discovery_error?: string; version: string; demo: boolean; auto: boolean; close_to_tray: boolean; config_path: string;
+  discovery_error?: string; language: Language; version: string; demo: boolean; auto: boolean; close_to_tray: boolean; config_path: string;
   startup: { available: boolean; enabled: boolean; error?: string }; view: { page: Page; sequence: number };
   devices: Device[]; states: Status[]; luts: LUT[]; trash: TrashEntry[]; profiles: Profile[]; reads: Record<string, Read>;
   uploads: Record<string, UploadJob>; upload_enabled: boolean;
   activity: { at: string; message: string; error: boolean }[];
 };
-const time = (value?: string) => value ? new Date(value).toLocaleTimeString('pl-PL') : '—';
-const date = (value: string) => new Date(value).toLocaleDateString('pl-PL');
 const daysLeft = (value: string) => Math.max(0, Math.ceil((new Date(value).getTime() - Date.now()) / 86400000));
 function Icon({ name }: { name: string }) {
   const paths: Record<string, ReactNode> = {
@@ -40,16 +39,16 @@ function Icon({ name }: { name: string }) {
   };
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{paths[name] || paths.devices}</svg>;
 }
-function Badge({ state }: { state: string }) {
-  return <span className={`badge ${state}`}><i/>{({ online: 'Online', offline: 'Offline', unknown: 'Niepotwierdzony', pending: 'Sprawdzanie' } as Record<string, string>)[state] || state}</span>;
+function Badge({ state, t }: { state: string; t: Translate }) {
+  return <span className={`badge ${state}`}><i/>{({ online: t("Online"), offline: t("Offline"), unknown: t("Unconfirmed"), pending: t("Checking") } as Record<string, string>)[state] || state}</span>;
 }
 function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return <div className="empty"><h2>{title}</h2>{children && <p>{children}</p>}{action}</div>;
 }
-function ErrorNotice({ text }: { text: string }) {
-	const conflict = 'Zamknij Blackmagic Converters Setup, aby zmienić wyjścia LUT.';
-	if (text.includes(conflict)) return <div className="error-notice" role="alert"><strong>{conflict}</strong></div>;
-  return <div className="error-notice" role="alert"><strong>Nie udało się wykonać operacji.</strong><details><summary>Szczegóły błędu</summary><p>{text}</p></details></div>;
+function ErrorNotice({ text, t }: { text: string; t: Translate }) {
+	const conflict = "Close Blackmagic Converters Setup before changing LUT outputs.";
+	if (text.includes(conflict)) return <div className="error-notice" role="alert"><strong>{t(conflict)}</strong></div>;
+  return <div className="error-notice" role="alert"><strong>{t("The operation failed.")}</strong><details><summary>{t("Error details")}</summary><p>{text}</p></details></div>;
 }
 
 function FileName({ name, path }: { name: string; path?: string }) {
@@ -64,6 +63,13 @@ function FileName({ name, path }: { name: string; path?: string }) {
 
 export default function App() {
   const [data, setData] = useState<Snapshot | null>(null), [page, setPage] = useState<Page>('devices');
+  const language = data?.language ?? 'en';
+  const t = createTranslator(language);
+  const locale = language === 'pl' ? 'pl-PL' : 'en';
+  const time = (value?: string) => value ? new Date(value).toLocaleTimeString(locale) : '—';
+  const date = (value: string) => new Date(value).toLocaleDateString(locale);
+  const days = new Intl.NumberFormat(locale, {style: 'unit', unit: 'day', unitDisplay: 'long'});
+  useEffect(() => { document.documentElement.lang = language; }, [language]);
   const [editing, setEditing] = useState<Profile | null>(null);
   const [libraryTab, setLibraryTab] = useState<'profiles' | 'files' | 'trash'>('profiles');
   const [diagnosticTab, setDiagnosticTab] = useState<'connection' | 'files' | 'app' | 'history'>('connection');
@@ -113,7 +119,7 @@ export default function App() {
   };
   const currentStatus = data?.states.find(s => s.device.serial === device?.serial);
   const read = device ? data?.reads[device.serial] : undefined;
-  const field = (key: string) => read?.fields.find(f => f.name === key)?.value || 'Nie odczytano';
+  const field = (key: string) => read?.fields.find(f => f.name === key)?.value || t("Not read");
   const openRemember = () => { setNotice(null); setName(''); setSerial(''); setModal('remember'); };
   const openProfile = (lut?: LUT, target?: Device) => {
     setEditing(null); setNotice(null); setName(lut?.alias || ''); setLabel('SDR'); setDeviceAlias(target?.alias || device?.alias || data?.devices[0]?.alias || '');
@@ -122,7 +128,7 @@ export default function App() {
   const editProfile = (p: Profile) => {
     setEditing(p); setName(p.profile.name); setLabel(p.profile.label); setLutID(p.profile.lut_sha256); setDeviceAlias(p.device.alias); setNotice(null); setModal('profile');
   };
-  const replaceLUT = () => act('Importowanie…', async () => {
+  const replaceLUT = () => act(t("Importing…"), async () => {
     const result = await API.ImportLUT('');
     if (result) { const entry = JSON.parse(result).entry; setLutID(entry.sha256); if (!editing && !name.trim()) setName(entry.alias.slice(0,96)); }
   });
@@ -131,13 +137,13 @@ export default function App() {
     if (modal === 'upload' && uploadPreview) { void API.DiscardProfileUpload(uploadPreview.token).catch(() => {}); setUploadPreview(null); }
     setNotice(null); setModal(modal === 'diagnostics' ? diagnosticParent : null);
   };
-  const openUpload = (profile: string, target: Device) => act('Sprawdzanie pliku i konwertera…', async () => {
+  const openUpload = (profile: string, target: Device) => act(t("Checking the file and converter…"), async () => {
     const preview: UploadPreview = JSON.parse(await API.PrepareProfileUpload(profile, target.serial));
     setUploadPreview(preview); setModal('upload');
   });
   const submit = (e: FormEvent) => {
     e.preventDefault(); const kind = modal;
-    void act('Zapisywanie…', async () => {
+    void act(t("Saving…"), async () => {
       if (kind === 'remember') await API.RememberDevice(serial.trim(), name.trim());
       if (kind === 'rename' && device) await API.RenameDevice(device.alias, name.trim());
       if (kind === 'profile') {
@@ -147,7 +153,7 @@ export default function App() {
         } else await API.CreateProfile(name.trim(), label, deviceAlias, lutID);
       }
       setModal(null); if (kind === 'remember') await API.Refresh();
-    }, 'Zapisano.');
+    }, t("Saved."));
   };
   const libraryView = page === 'library' || page === 'profiles';
   const visibleProfiles = data?.profiles.filter(p => (p.profile.name+' '+p.device.alias).toLowerCase().includes(query.toLowerCase())) || [];
@@ -155,28 +161,28 @@ export default function App() {
 
   return <div className="app-shell">
     <header className="appbar">
-      <div className="brand"><span className="brand-mark" aria-hidden="true"><i/><i/><i/></span><span>LUT Manager</span></div>
-      <nav className="main-nav" aria-label="Nawigacja główna">
-        <button className={page === 'devices' ? 'active' : ''} aria-current={page === 'devices' ? 'page' : undefined} onClick={() => go('devices')}>Konwertery</button>
-        <button className={libraryView ? 'active' : ''} aria-current={libraryView ? 'page' : undefined} onClick={() => go('library')}>Biblioteka</button>
+      <div className="brand"><span className="brand-mark" aria-hidden="true"><i/><i/><i/></span><span>Blackmagic LUT Manager</span></div>
+      <nav className="main-nav" aria-label={t("Main navigation")}>
+        <button className={page === 'devices' ? 'active' : ''} aria-current={page === 'devices' ? 'page' : undefined} onClick={() => go('devices')}>{t("Converters")}</button>
+        <button className={libraryView ? 'active' : ''} aria-current={libraryView ? 'page' : undefined} onClick={() => go('library')}>{t("Library")}</button>
       </nav>
-      <div className="appbar-end">{data?.demo && <span className="demo-label" title="Symulowane urządzenia, bez komunikacji USB">DEMO · bez USB</span>}
-        <button className={`icon-button ${page === 'settings' ? 'active' : ''}`} aria-label="Ustawienia" title="Ustawienia" onClick={() => go('settings')}><Icon name="settings"/></button>
+      <div className="appbar-end">{data?.demo && <span className="demo-label" title={t("Simulated devices without USB access")}>{t("DEMO · no USB")}</span>}
+        <button className={`icon-button ${page === 'settings' ? 'active' : ''}`} aria-label={t("Settings")} title={t("Settings")} onClick={() => go('settings')}><Icon name="settings"/></button>
       </div>
     </header>
     <main className={page === 'settings' ? 'settings-main' : ''}>
-      {connectionError && <ErrorNotice text={`Nie można odświeżyć danych. ${connectionError}`}/>}
-      {notice?.error && !modal && <ErrorNotice text={notice.text}/>}
+      {connectionError && <ErrorNotice t={t} text={t("Could not refresh data. {error}", {error: connectionError})}/>}
+      {notice?.error && !modal && <ErrorNotice t={t} text={notice.text}/>}
       {busy && <div className="progress" role="status"><span/>{busy}</div>}
-      {!data && !connectionError && <p className="loading">Otwieranie…</p>}
+      {!data && !connectionError && <p className="loading">{t("Opening…")}</p>}
       {data && <>
         {page === 'devices' && <>
-          <div className="page-heading compact-heading"><h1>Konwertery</h1><button className="quiet-button" disabled={!!busy || Object.values(data.uploads || {}).some(j => j.running)} onClick={() => void act('Odczytywanie…', () => API.RefreshReadings())}><Icon name="refresh"/>Odśwież</button></div>
-          {!data.devices.length ? <Empty title="Podłącz konwerter przez USB"/> : <div className="converter-list">{data.devices.map(d => {
+          <div className="page-heading compact-heading"><h1>{t("Converters")}</h1><button className="quiet-button" disabled={!!busy || Object.values(data.uploads || {}).some(j => j.running)} onClick={() => void act(t("Reading…"), () => API.RefreshReadings())}><Icon name="refresh"/>{t("Refresh")}</button></div>
+          {!data.devices.length ? <Empty title={t("Connect a converter over USB")}/> : <div className="converter-list">{data.devices.map(d => {
             const state = statusOf(d);
             const deviceRead = data.reads[d.serial];
             const filename = state === 'online' ? deviceRead?.fields.find(f => f.name === 'LutName' && (f.status === 'read_from_device' || (data.demo && f.status === 'demo')))?.value : undefined;
-            const observed = observedProfile(data.luts, data.profiles, d.serial, filename);
+            const observed = observedProfile(data.luts, data.profiles, d.serial, filename, t);
             const choice = selectedProfile(choices, d.serial, usableProfiles, observed.id);
             const job = data.uploads?.[d.serial];
             const uncertain = job?.result?.state === 'unverified';
@@ -184,110 +190,118 @@ export default function App() {
             return <section className="converter-row" aria-label={d.alias} key={d.serial}>
               <ConverterArt/>
               <div className="converter-info">
-                <div className="converter-heading"><h2>{d.alias}</h2><Badge state={state}/></div>
-                <div className="observed-profile"><span className="caption">Na konwerterze</span><FileName name={state === 'offline' ? 'Odłączony' : deviceLUTLabel(observed.name, job, data.demo)} path={job?.running || uncertain ? undefined : filename}/><button className="icon-button" aria-label={`Odczytaj LUT: ${d.alias}`} title="Odczytaj LUT" disabled={!!busy || state !== 'online' || !!job?.running} onClick={() => void act('Odczytywanie…', () => API.ReadDevice(d.serial))}><Icon name="refresh"/></button></div>
+                <div className="converter-heading"><h2>{d.alias}</h2><Badge t={t} state={state}/></div>
+                <div className="observed-profile"><span className="caption">{t("On the converter")}</span><FileName name={state === 'offline' ? t("Disconnected") : deviceLUTLabel(observed.name, job, data.demo, t)} path={job?.running || uncertain ? undefined : filename}/><button className="icon-button" aria-label={t("Read LUT for {alias}", {alias: d.alias})} title={t("Read LUT")} disabled={!!busy || state !== 'online' || !!job?.running} onClick={() => void act(t("Reading…"), () => API.ReadDevice(d.serial))}><Icon name="refresh"/></button></div>
                 <div className="profile-choice">
-                  <label><span className="caption">Profil do wgrania</span><select aria-label={`Profil: ${d.alias}`} value={choice} disabled={!usableProfiles.length || !!job?.running} onChange={e => setChoices(old => ({...old, [d.serial]:e.target.value}))}>
-                    <option value="">Wybierz profil…</option>{usableProfiles.map(p => <option key={p.profile.name} value={p.profile.name}>{p.profile.name}</option>)}
+                  <label><span className="caption">{t("Profile to upload")}</span><select aria-label={t("Profile for {alias}", {alias: d.alias})} value={choice} disabled={!usableProfiles.length || !!job?.running} onChange={e => setChoices(old => ({...old, [d.serial]:e.target.value}))}>
+                    <option value="">{t("Select a profile…")}</option>{usableProfiles.map(p => <option key={p.profile.name} value={p.profile.name}>{p.profile.name}</option>)}
                   </select></label>
-                  {!data.demo && <button className="primary upload-button" disabled={!!busy || !choice || state !== 'online' || !!job?.running} aria-label={`Wgraj profil ${choice}: ${d.alias}`} onClick={() => void openUpload(choice, d)}>Wgraj</button>}
-                  <button className="icon-button" aria-label={`Dodaj profil: ${d.alias}`} title="Dodaj profil" disabled={!!busy} onClick={() => { setSelected(d.serial); openProfile(undefined, d); }}><Icon name="plus"/></button>
+                  {!data.demo && <button className="primary upload-button" disabled={!!busy || !choice || state !== 'online' || !!job?.running} aria-label={t("Upload profile {profile} to {alias}", {profile: choice, alias: d.alias})} onClick={() => void openUpload(choice, d)}>{t("Upload")}</button>}
+                  <button className="icon-button" aria-label={t("Add profile for {alias}", {alias: d.alias})} title={t("Add profile")} disabled={!!busy} onClick={() => { setSelected(d.serial); openProfile(undefined, d); }}><Icon name="plus"/></button>
                 </div>
-                {!data.demo && !job?.running && choice && choiceLUT !== observed.id && <span className="draft-profile">Wybrany profil nie został wgrany</span>}
+                {!data.demo && !job?.running && choice && choiceLUT !== observed.id && <span className="draft-profile">{t("The selected profile has not been uploaded")}</span>}
                 {!data.demo && <div className="simulation-control upload-control">
-                  {job?.running ? <><div className="simulation-progress"><span>{({queued:'Oczekiwanie…',opening:'Otwieranie…',checking:'Sprawdzanie…',uploading:'Wgrywanie…',naming:'Zapisywanie nazwy…',verifying:'Odczyt po zapisie…'} as Record<string,string>)[job.progress.state] || 'Odczyt po zapisie…'}</span><div role="progressbar" aria-label={`Postęp wgrywania: ${d.alias}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={job.progress.percent}><i style={{width:`${job.progress.percent}%`}}/></div></div><button className="quiet-button" onClick={() => void API.CancelProfileUpload(d.serial)}>Przerwij</button></> : job && (job.profile === choice || uncertain) && <span className={`upload-result ${job.result?.state !== 'name_confirmed' || job.error ? 'failed' : ''}`} role="status">{uploadResultLabel(job)}</span>}
+                  {job?.running ? <><div className="simulation-progress"><span>{({queued:t("Waiting…"),opening:t("Opening…"),checking:t("Checking…"),uploading:t("Uploading…"),naming:t("Writing the LUT name…"),verifying:t("Reading back…")} as Record<string,string>)[job.progress.state] || t("Reading back…")}</span><div role="progressbar" aria-label={t("Upload progress for {alias}", {alias: d.alias})} aria-valuemin={0} aria-valuemax={100} aria-valuenow={job.progress.percent}><i style={{width:`${job.progress.percent}%`}}/></div></div><button className="quiet-button" onClick={() => void API.CancelProfileUpload(d.serial)}>{t("Stop upload")}</button></> : job && (job.profile === choice || uncertain) && <span className={`upload-result ${job.result?.state !== 'name_confirmed' || job.error ? 'failed' : ''}`} role="status">{uploadResultLabel(job, t)}</span>}
                 </div>}
                 {data.demo && <div className="simulation-control">
-                  {job?.running ? <><div className="simulation-progress"><span>{({ queued:'Oczekiwanie…', opening:'Otwieranie…', checking:'Sprawdzanie…', uploading:'Symulacja wgrywania…', naming:'Zapisywanie nazwy…', verifying:'Sprawdzanie nazwy…' } as Record<string,string>)[job.progress.state] || 'Kończenie…'}</span><div role="progressbar" aria-label={`Postęp symulacji: ${d.alias}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={job.progress.percent}><i style={{width:`${job.progress.percent}%`}}/></div></div><button className="quiet-button" disabled={!!busy} onClick={() => void act('Anulowanie…', () => API.CancelSimulation(d.serial))}>Anuluj</button></> : <><button disabled={!!busy || !choice || state !== 'online'} onClick={() => void act('Uruchamianie symulacji…', () => API.StartSimulation(choice, d.serial))}>Symuluj wgranie</button>{job && <span className={`simulation-result ${job.error ? 'failed' : ''}`} role="status">{job.result?.state === 'name_confirmed' ? 'Symulacja zakończona' : job.result?.state === 'unverified' ? 'Przerwano · stan niezweryfikowany' : job.result?.state === 'cancelled' ? 'Symulacja anulowana' : 'Błąd symulacji'}</span>}</>}
+                  {job?.running ? <><div className="simulation-progress"><span>{({ queued:t("Waiting…"), opening:t("Opening…"), checking:t("Checking…"), uploading:t("Simulating the upload…"), naming:t("Writing the LUT name…"), verifying:t("Checking the LUT name…") } as Record<string,string>)[job.progress.state] || t("Finishing…")}</span><div role="progressbar" aria-label={t("Simulation progress for {alias}", {alias: d.alias})} aria-valuemin={0} aria-valuemax={100} aria-valuenow={job.progress.percent}><i style={{width:`${job.progress.percent}%`}}/></div></div><button className="quiet-button" disabled={!!busy} onClick={() => void act(t("Cancelling…"), () => API.CancelSimulation(d.serial))}>{t("Cancel")}</button></> : <><button disabled={!!busy || !choice || state !== 'online'} onClick={() => void act(t("Starting the simulation…"), () => API.StartSimulation(choice, d.serial))}>{t("Simulate upload")}</button>{job && <span className={`simulation-result ${job.error ? 'failed' : ''}`} role="status">{job.result?.state === 'name_confirmed' ? t("Simulation complete") : job.result?.state === 'unverified' ? t("Stopped · state unverified") : job.result?.state === 'cancelled' ? t("Simulation cancelled") : t("Simulation failed")}</span>}</>}
                 </div>}
-				<OutputControls alias={d.alias} state={state === 'online' ? deviceRead?.outputs : undefined} disabled={!!busy || state !== 'online' || !!job?.running} onChange={(output, enabled) => void act('Zapisywanie wyjścia…', () => API.SetOutputLUT(d.serial, output, enabled))}/>
+				<OutputControls t={t} alias={d.alias} state={state === 'online' ? deviceRead?.outputs : undefined} disabled={!!busy || state !== 'online' || !!job?.running} onChange={(output, enabled) => void act(t("Saving output…"), () => API.SetOutputLUT(d.serial, output, enabled))}/>
               </div>
-              <button className="icon-button device-settings" aria-label={`Ustawienia: ${d.alias}`} title="Ustawienia konwertera" onClick={() => { setSelected(d.serial); setName(d.alias); setNotice(null); setModal('device'); }}><Icon name="gear"/></button>
+              <button className="icon-button device-settings" aria-label={t("Settings for {alias}", {alias: d.alias})} title={t("Converter settings")} onClick={() => { setSelected(d.serial); setName(d.alias); setNotice(null); setModal('device'); }}><Icon name="gear"/></button>
             </section>;
           })}</div>}
         </>}
         {libraryView && <>
-          <div className="page-heading"><h1>Biblioteka</h1><button className="primary" disabled={!!busy} onClick={() => openProfile()}><Icon name="plus"/>Dodaj profil</button></div>
-          <nav className="subnav" aria-label="Widok biblioteki">{([['profiles','Profile',data.profiles.length],['files','Pliki LUT',data.luts.length],['trash','Kosz',data.trash?.length || 0]] as const).map(([tab,title,count]) => <button key={tab} className={libraryTab === tab ? 'active' : ''} aria-current={libraryTab === tab ? 'page' : undefined} onClick={() => { setLibraryTab(tab); setNotice(null); }}>{title}<span>{count}</span></button>)}</nav>
+          <div className="page-heading"><h1>{t("Library")}</h1><button className="primary" disabled={!!busy} onClick={() => openProfile()}><Icon name="plus"/>{t("Add profile")}</button></div>
+          <nav className="subnav" aria-label={t("Library view")}>{([['profiles',t("Profiles"),data.profiles.length],['files',t("LUT files"),data.luts.length],['trash',t("Trash"),data.trash?.length || 0]] as const).map(([tab,title,count]) => <button key={tab} className={libraryTab === tab ? 'active' : ''} aria-current={libraryTab === tab ? 'page' : undefined} onClick={() => { setLibraryTab(tab); setNotice(null); }}>{title}<span>{count}</span></button>)}</nav>
           {libraryTab === 'profiles' && <>
-          {data.profiles.length > 1 && <input className="search" aria-label="Szukaj profilu" placeholder="Szukaj profilu…" value={query} onChange={e => setQuery(e.target.value)}/>}
-          {!data.profiles.length ? <Empty title="Dodaj swój pierwszy profil"/> : <div className="lut-list">{visibleProfiles.map(p => {
+          {data.profiles.length > 1 && <input className="search" aria-label={t("Search profiles")} placeholder={t("Search profiles…")} value={query} onChange={e => setQuery(e.target.value)}/>}
+          {!data.profiles.length ? <Empty title={t("Add your first profile")}/> : <div className="lut-list">{visibleProfiles.map(p => {
             const lut = data.luts.find(l => l.sha256 === p.profile.lut_sha256);
             return <article className="lut-row" key={p.profile.name}>
-              <div className="lut-content"><h2><FileName name={p.profile.name} path={lut?.cube_path}/></h2>{!lut && <span className="file-unavailable">{data.trash?.some(t => t.entry.sha256 === p.profile.lut_sha256) ? 'LUT w koszu' : 'Brak pliku LUT'} · <button className="inline-action" onClick={() => editProfile(p)}>Zmień LUT</button></span>}</div>
+              <div className="lut-content"><h2><FileName name={p.profile.name} path={lut?.cube_path}/></h2>{!lut && <span className="file-unavailable">{data.trash?.some(t => t.entry.sha256 === p.profile.lut_sha256) ? t("LUT in trash") : t("LUT file missing")} · <button className="inline-action" onClick={() => editProfile(p)}>{t("Change LUT")}</button></span>}</div>
               <span className="profile-format">{p.profile.label}</span>
-              <button className="icon-button" aria-label={`Edytuj profil: ${p.profile.name}`} title="Edytuj profil" disabled={!!busy} onClick={() => editProfile(p)}><Icon name="edit"/></button>
-              <button className="icon-button" aria-label={`Usuń profil: ${p.profile.name}`} title="Usuń profil" disabled={!!busy} onClick={() => { setEditing(p); setNotice(null); setModal('delete-profile'); }}><Icon name="trash"/></button>
+              <button className="icon-button" aria-label={t("Edit profile {name}", {name: p.profile.name})} title={t("Edit profile")} disabled={!!busy} onClick={() => editProfile(p)}><Icon name="edit"/></button>
+              <button className="icon-button" aria-label={t("Delete profile {name}", {name: p.profile.name})} title={t("Delete profile")} disabled={!!busy} onClick={() => { setEditing(p); setNotice(null); setModal('delete-profile'); }}><Icon name="trash"/></button>
             </article>;
-          })}{!visibleProfiles.length && <p className="no-results">Brak wyników.</p>}</div>}</>}
-          {libraryTab === 'files' && (!data.luts.length ? <Empty title="Brak plików LUT"/> : <div className="lut-list">{data.luts.map(l => <article className="lut-row" key={l.sha256}><div className="lut-content"><h2><FileName name={l.source_name} path={l.cube_path}/></h2></div><button className="icon-button" title="Utwórz profil" aria-label={`Utwórz profil: ${l.source_name}`} onClick={() => openProfile(l)}><Icon name="plus"/></button><button className="icon-button" title="Przenieś do kosza" aria-label={`Przenieś do kosza: ${l.source_name}`} disabled={!!busy} onClick={() => { setTrashTarget(l); setNotice(null); setModal('trash-lut'); }}><Icon name="trash"/></button></article>)}</div>)}
-          {libraryTab === 'trash' && <><p className="section-note">LUT-y możesz przywrócić przez 30 dni. Później są usuwane na stałe.</p>{!data.trash?.length ? <Empty title="Kosz jest pusty"/> : <div className="lut-list">{data.trash.map(t => <article className="lut-row" key={t.entry.sha256}><div className="lut-content"><h2>{t.entry.source_name}</h2><p className="hint">Usunięty {date(t.deleted_at)} · przywróć do {date(t.expires_at)}</p></div><span className="retention">{daysLeft(t.expires_at)} dni</span><button disabled={!!busy || daysLeft(t.expires_at) === 0} onClick={() => void act('Przywracanie…', () => API.RestoreLUT(t.entry.sha256), 'Przywrócono LUT.')}><Icon name="restore"/>Przywróć</button></article>)}</div>}</>}
+          })}{!visibleProfiles.length && <p className="no-results">{t("No results.")}</p>}</div>}</>}
+          {libraryTab === 'files' && (!data.luts.length ? <Empty title={t("No LUT files")}/> : <div className="lut-list">{data.luts.map(l => <article className="lut-row" key={l.sha256}><div className="lut-content"><h2><FileName name={l.source_name} path={l.cube_path}/></h2></div><button className="icon-button" title={t("Create profile")} aria-label={t("Create a profile for {name}", {name: l.source_name})} onClick={() => openProfile(l)}><Icon name="plus"/></button><button className="icon-button" title={t("Move to trash")} aria-label={t("Move {name} to trash", {name: l.source_name})} disabled={!!busy} onClick={() => { setTrashTarget(l); setNotice(null); setModal('trash-lut'); }}><Icon name="trash"/></button></article>)}</div>)}
+          {libraryTab === 'trash' && <><p className="section-note">{t("You can restore LUTs for 30 days. After that, the copies are permanently deleted.")}</p>{!data.trash?.length ? <Empty title={t("Trash is empty")}/> : <div className="lut-list">{data.trash.map(item => <article className="lut-row" key={item.entry.sha256}><div className="lut-content"><h2>{item.entry.source_name}</h2><p className="hint">{t("Deleted {deleted} · restore by {expires}", {deleted: date(item.deleted_at), expires: date(item.expires_at)})}</p></div><span className="retention">{days.format(daysLeft(item.expires_at))}</span><button disabled={!!busy || daysLeft(item.expires_at) === 0} onClick={() => void act(t("Restoring…"), () => API.RestoreLUT(item.entry.sha256), t("LUT restored."))}><Icon name="restore"/>{t("Restore")}</button></article>)}</div>}</>}
         </>}
         {page === 'settings' && <>
-          <div className="page-heading"><h1>Ustawienia</h1></div>
-          <section className="settings-group" aria-labelledby="behavior-title"><h2 id="behavior-title">Działanie aplikacji</h2><div className="preferences">
-            <label className="setting-row"><span>Automatycznie odświeżaj status</span><input type="checkbox" checked={data.auto} disabled={!!busy} onChange={e => void act('Zapisywanie…', () => API.SetAuto(e.target.checked))}/></label>
-            <label className="setting-row"><span>Po zamknięciu ukryj w zasobniku</span><input type="checkbox" checked={data.close_to_tray} disabled={!!busy} onChange={e => void act('Zapisywanie…', () => API.SetCloseToTray(e.target.checked))}/></label>
-            <label className="setting-row"><span>Uruchamiaj z Windows<small>W tle, po zalogowaniu.</small></span><input type="checkbox" checked={data.startup.enabled} disabled={!!busy || !data.startup.available || !!data.startup.error} onChange={e => void act('Zapisywanie…', () => API.SetAutostart(e.target.checked))}/></label>
-            {!data.startup.available && <p className="hint">Autostart dostępny poza demo, w standardowej konfiguracji.</p>}
-            {data.startup.error && <ErrorNotice text={data.startup.error}/>}
+          <div className="page-heading"><h1>{t("Settings")}</h1></div>
+          <section className="settings-group" aria-label={t("Language")}><div className="preferences">
+            <label className="setting-row"><span>{t("Language")}</span>
+              <select value={language} disabled={!!busy} onChange={e => { const value = e.target.value; void act(t("Saving…"), () => API.SetLanguage(value)); }}>
+                <option value="en" lang="en">English</option>
+                <option value="pl" lang="pl">Polski</option>
+              </select>
+            </label>
           </div></section>
-          <section className="settings-group"><h2>Narzędzia</h2><div className="settings-card"><button className="settings-link" onClick={() => openDiagnostics(null)}><span>Diagnostyka<small>Połączenie, pliki i historia czynności</small></span><Icon name="arrow"/></button>
-          <button className="settings-link" disabled={!!busy || data.demo} onClick={openRemember}><span>Dodaj konwerter ręcznie<small>Wybór po numerze seryjnym</small></span><Icon name="plus"/></button></div></section>
-          <button className="quiet-button hide-action" onClick={() => void act('Ukrywanie…', () => API.HideWindow())}><Icon name="tray"/>Ukryj w zasobniku</button>
+          <section className="settings-group" aria-labelledby="behavior-title"><h2 id="behavior-title">{t("App behavior")}</h2><div className="preferences">
+            <label className="setting-row"><span>{t("Refresh status automatically")}</span><input type="checkbox" checked={data.auto} disabled={!!busy} onChange={e => void act(t("Saving…"), () => API.SetAuto(e.target.checked))}/></label>
+            <label className="setting-row"><span>{t("Hide in the system tray when the window closes")}</span><input type="checkbox" checked={data.close_to_tray} disabled={!!busy} onChange={e => void act(t("Saving…"), () => API.SetCloseToTray(e.target.checked))}/></label>
+            <label className="setting-row"><span>{t("Start with Windows")}<small>{t("In the background after you sign in.")}</small></span><input type="checkbox" checked={data.startup.enabled} disabled={!!busy || !data.startup.available || !!data.startup.error} onChange={e => void act(t("Saving…"), () => API.SetAutostart(e.target.checked))}/></label>
+            {!data.startup.available && <p className="hint">{t("Start with Windows is available with the default configuration in real mode.")}</p>}
+            {data.startup.error && <ErrorNotice t={t} text={data.startup.error}/>}
+          </div></section>
+          <section className="settings-group"><h2>{t("Tools")}</h2><div className="settings-card"><button className="settings-link" onClick={() => openDiagnostics(null)}><span>{t("Diagnostics")}<small>{t("Connection, files and activity history")}</small></span><Icon name="arrow"/></button>
+          <button className="settings-link" disabled={!!busy || data.demo} onClick={openRemember}><span>{t("Add converter manually")}<small>{t("Select by serial number")}</small></span><Icon name="plus"/></button></div></section>
+          <button className="quiet-button hide-action" onClick={() => void act(t("Hiding…"), () => API.HideWindow())}><Icon name="tray"/>{t("Hide in system tray")}</button>
         </>}
       </>}
     </main>
-    {notice && !notice.error && !modal && <div className="toast" role="status"><Icon name="check"/>{notice.text}<button className="icon-button" aria-label="Zamknij komunikat" onClick={() => setNotice(null)}><Icon name="close"/></button></div>}
+    {notice && !notice.error && !modal && <div className="toast" role="status"><Icon name="check"/>{notice.text}<button className="icon-button" aria-label={t("Dismiss message")} onClick={() => setNotice(null)}><Icon name="close"/></button></div>}
     <dialog className={modal === 'diagnostics' ? 'diagnostic-dialog' : modal === 'device' ? 'device-dialog' : ''} ref={dialog} aria-labelledby="dialog-title" onCancel={e => { e.preventDefault(); if (!busy) closeModal(); }} onClose={() => { if (!busy) setModal(null); }}>
       {modal === 'upload' && uploadPreview ? <>
-        <div className="modal-heading"><h2 id="dialog-title">Wgraj profil</h2><button className="icon-button" aria-label="Zamknij" disabled={!!busy} onClick={closeModal}><Icon name="close"/></button></div>
-        <dl className="data-rows upload-preview"><div><dt>Profil</dt><dd>{uploadPreview.profile}</dd></div><div><dt>Konwerter</dt><dd>{uploadPreview.alias}</dd></div><div><dt>Plik</dt><dd>{uploadPreview.file}</dd></div></dl>
-        <p className="hint upload-warning">Zastąpi obecny LUT na tym konwerterze.</p>
-        {!uploadPreview.enabled && <p className="upload-warning">Zapis jest jeszcze zablokowany w tej kompilacji.</p>}
-        {notice?.error && <ErrorNotice text={notice.text}/>}
-        <div className="modal-actions"><button disabled={!!busy} onClick={closeModal}>Anuluj</button><button className="primary" disabled={!!busy || !uploadPreview.enabled} onClick={() => void act('Rozpoczynanie wgrywania…', async () => { await API.ConfirmProfileUpload(uploadPreview.token, true); setUploadPreview(null); setModal(null); })}>Wgraj na konwerter</button></div>
+        <div className="modal-heading"><h2 id="dialog-title">{t("Upload profile")}</h2><button className="icon-button" aria-label={t("Close")} disabled={!!busy} onClick={closeModal}><Icon name="close"/></button></div>
+        <dl className="data-rows upload-preview"><div><dt>{t("Profile")}</dt><dd>{uploadPreview.profile}</dd></div><div><dt>{t("Converter")}</dt><dd>{uploadPreview.alias}</dd></div><div><dt>{t("File")}</dt><dd>{uploadPreview.file}</dd></div></dl>
+        <p className="hint upload-warning">{t("This replaces the current LUT on the converter.")}</p>
+        {!uploadPreview.enabled && <p className="upload-warning">{t("This build has LUT uploading disabled.")}</p>}
+        {notice?.error && <ErrorNotice t={t} text={notice.text}/>}
+        <div className="modal-actions"><button disabled={!!busy} onClick={closeModal}>{t("Cancel")}</button><button className="primary" disabled={!!busy || !uploadPreview.enabled} onClick={() => void act(t("Starting the upload…"), async () => { await API.ConfirmProfileUpload(uploadPreview.token, true); setUploadPreview(null); setModal(null); })}>{t("Upload to converter")}</button></div>
       </> : modal === 'trash-lut' && trashTarget ? <>
-        <div className="modal-heading"><h2 id="dialog-title">Przenieś LUT do kosza</h2><button className="icon-button" aria-label="Zamknij" disabled={!!busy} onClick={closeModal}><Icon name="close"/></button></div>
-        <p className="delete-message">{trashTarget.source_name}</p><p className="hint">Możesz go przywrócić przez 30 dni.</p>
-        {data?.profiles.some(p => p.profile.lut_sha256 === trashTarget.sha256) && <p className="action-warning">Powiązane profile będą wymagały przywrócenia pliku lub wybrania innego LUT-a.</p>}
-        {notice?.error && <ErrorNotice text={notice.text}/>}
-        <div className="modal-actions"><button disabled={!!busy} onClick={closeModal}>Anuluj</button><button className="danger-button" disabled={!!busy} onClick={() => void act('Przenoszenie…', async () => { await API.TrashLUT(trashTarget.sha256); setModal(null); setTrashTarget(null); }, 'LUT przeniesiony do kosza.')}>Przenieś do kosza</button></div>
+        <div className="modal-heading"><h2 id="dialog-title">{t("Move LUT to trash")}</h2><button className="icon-button" aria-label={t("Close")} disabled={!!busy} onClick={closeModal}><Icon name="close"/></button></div>
+        <p className="delete-message">{trashTarget.source_name}</p><p className="hint">{t("You can restore it for 30 days.")}</p>
+        {data?.profiles.some(p => p.profile.lut_sha256 === trashTarget.sha256) && <p className="action-warning">{t("Profiles using this file will need it restored or assigned a different LUT.")}</p>}
+        {notice?.error && <ErrorNotice t={t} text={notice.text}/>}
+        <div className="modal-actions"><button disabled={!!busy} onClick={closeModal}>{t("Cancel")}</button><button className="danger-button" disabled={!!busy} onClick={() => void act(t("Moving…"), async () => { await API.TrashLUT(trashTarget.sha256); setModal(null); setTrashTarget(null); }, t("LUT moved to trash."))}>{t("Move to trash")}</button></div>
       </> : modal === 'delete-profile' && editing ? <>
-        <div className="modal-heading"><h2 id="dialog-title">Usuń profil</h2><button className="icon-button" aria-label="Zamknij" disabled={!!busy} onClick={() => setModal(null)}><Icon name="close"/></button></div>
-        <p className="delete-message">Usunąć „{editing.profile.name}”?</p><p className="hint">Plik LUT pozostanie w bibliotece.</p>
-        {notice?.error && <ErrorNotice text={notice.text}/>}
-        <div className="modal-actions"><button disabled={!!busy} onClick={() => setModal(null)}>Anuluj</button><button className="danger-button" disabled={!!busy} onClick={() => void act('Usuwanie…', async () => { await API.DeleteProfile(editing.profile.name, editing.profile.updated_at); setChoices(old => Object.fromEntries(Object.entries(old).filter(([, name]) => name !== editing.profile.name))); setModal(null); })}>Usuń profil</button></div>
+        <div className="modal-heading"><h2 id="dialog-title">{t("Delete profile")}</h2><button className="icon-button" aria-label={t("Close")} disabled={!!busy} onClick={() => setModal(null)}><Icon name="close"/></button></div>
+        <p className="delete-message">{t("Delete “{name}”?", {name: editing.profile.name})}</p><p className="hint">{t("The LUT file will stay in the library.")}</p>
+        {notice?.error && <ErrorNotice t={t} text={notice.text}/>}
+        <div className="modal-actions"><button disabled={!!busy} onClick={() => setModal(null)}>{t("Cancel")}</button><button className="danger-button" disabled={!!busy} onClick={() => void act(t("Deleting…"), async () => { await API.DeleteProfile(editing.profile.name, editing.profile.updated_at); setChoices(old => Object.fromEntries(Object.entries(old).filter(([, name]) => name !== editing.profile.name))); setModal(null); })}>{t("Delete profile")}</button></div>
       </> : modal === 'device' || modal === 'diagnostics' ? <>
-        <div className="modal-heading"><div>{modal === 'diagnostics' && <button className="back-link" onClick={closeModal}><Icon name="back"/>{diagnosticParent === 'device' ? 'Ustawienia konwertera' : 'Ustawienia'}</button>}<h2 id="dialog-title">{modal === 'device' ? 'Ustawienia konwertera' : 'Diagnostyka'}</h2></div><button type="button" className="icon-button" aria-label="Zamknij" onClick={() => setModal(null)}><Icon name="close"/></button></div>
+        <div className="modal-heading"><div>{modal === 'diagnostics' && <button className="back-link" onClick={closeModal}><Icon name="back"/>{diagnosticParent === 'device' ? t("Converter settings") : t("Settings")}</button>}<h2 id="dialog-title">{modal === 'device' ? t("Converter settings") : t("Diagnostics")}</h2></div><button type="button" className="icon-button" aria-label={t("Close")} onClick={() => setModal(null)}><Icon name="close"/></button></div>
         {modal === 'device' && device && <>
-          <div className="device-summary"><ConverterArt/><div><strong>{device.device_name || device.alias}</strong><Badge state={statusOf(device)}/><span className="hint">Firmware {field('ReleaseVersion')}</span></div></div>
-          <section className="settings-group"><h3>Nazwa w aplikacji</h3><form className="alias-form" onSubmit={e => { e.preventDefault(); void act('Zapisywanie…', () => API.RenameDevice(device.alias, name.trim()), 'Zapisano nazwę.'); }}><label className="sr-only" htmlFor="device-alias">Nazwa konwertera</label><input id="device-alias" required maxLength={80} value={name} onChange={e => setName(e.target.value)}/><button disabled={!!busy || !name.trim() || name.trim() === device.alias}>Zapisz</button></form></section>
-          <section className="settings-group"><h3>Wsparcie</h3><div className="settings-card"><button className="settings-link" onClick={() => openDiagnostics('device')}><span>Diagnostyka<small>Połączenie USB, odczyty i historia</small></span><Icon name="arrow"/></button></div></section>
+          <div className="device-summary"><ConverterArt/><div><strong>{device.device_name || device.alias}</strong><Badge t={t} state={statusOf(device)}/><span className="hint">{t("Firmware")} {field('ReleaseVersion')}</span></div></div>
+          <section className="settings-group"><h3>{t("Name in the app")}</h3><form className="alias-form" onSubmit={e => { e.preventDefault(); void act(t("Saving…"), () => API.RenameDevice(device.alias, name.trim()), t("Name saved.")); }}><label className="sr-only" htmlFor="device-alias">{t("Converter name")}</label><input id="device-alias" required maxLength={80} value={name} onChange={e => setName(e.target.value)}/><button disabled={!!busy || !name.trim() || name.trim() === device.alias}>{t("Save")}</button></form></section>
+          <section className="settings-group"><h3>{t("Support")}</h3><div className="settings-card"><button className="settings-link" onClick={() => openDiagnostics('device')}><span>{t("Diagnostics")}<small>{t("USB connection, readouts and history")}</small></span><Icon name="arrow"/></button></div></section>
         </>}
         {modal === 'diagnostics' && data && <div className="diagnostic-layout">
-          <nav className="diagnostic-nav" aria-label="Działy diagnostyki">{([['connection','Połączenie','devices'],['files','Pliki profili','library'],['app','Aplikacja','settings'],['history','Historia','restore']] as const).map(([tab,title,icon]) => <button key={tab} className={diagnosticTab === tab ? 'active' : ''} aria-current={diagnosticTab === tab ? 'page' : undefined} onClick={() => { setDiagnosticTab(tab); setNotice(null); }}><Icon name={icon}/>{title}</button>)}</nav>
+          <nav className="diagnostic-nav" aria-label={t("Diagnostics sections")}>{([['connection',t("Connection"),'devices'],['files',t("Profile files"),'library'],['app',t("App"),'settings'],['history',t("History"),'restore']] as const).map(([tab,title,icon]) => <button key={tab} className={diagnosticTab === tab ? 'active' : ''} aria-current={diagnosticTab === tab ? 'page' : undefined} onClick={() => { setDiagnosticTab(tab); setNotice(null); }}><Icon name={icon}/>{title}</button>)}</nav>
           <div className="diagnostic-panel">
-          {diagnosticTab === 'connection' && <><h3>Połączenie USB</h3>{device ? <>
-            {data.devices.length > 1 ? <label className="diagnostic-picker">Konwerter<select value={device.serial} onChange={e => setSelected(e.target.value)}>{data.devices.map(d => <option key={d.serial} value={d.serial}>{d.alias}</option>)}</select></label> : <p className="panel-subtitle">{device.alias}</p>}
-            <div className="connection-state"><Badge state={statusOf(device)}/><button className="quiet-button" disabled={!!busy} onClick={() => void act('Odświeżanie…', () => API.Refresh())}><Icon name="refresh"/>Odśwież</button></div>
-            <dl className="data-rows"><div><dt>Serial USB</dt><dd><code>{device.serial}</code></dd></div><div><dt>Sprawdzono</dt><dd>{time(currentStatus?.checked_at)}</dd></div><div><dt>Nazwa urządzenia</dt><dd>{field('DeviceName')}</dd></div><div><dt>Firmware</dt><dd>{field('ReleaseVersion')}</dd></div></dl>
-            {currentStatus?.error && <ErrorNotice text={currentStatus.error}/>}
-            <div className="panel-section"><div className="section-heading"><h4>Odczyt z urządzenia</h4><button disabled={!!busy || statusOf(device) !== 'online'} onClick={() => void act('Odczytywanie…', () => API.ReadDevice(device.serial))}>Odczytaj</button></div><dl className="data-rows"><div><dt>Nazwa LUT-a</dt><dd>{field('LutName')}</dd></div><div><dt>Odczytano</dt><dd>{time(read?.captured_at)}</dd></div></dl><p className="hint">Nazwa LUT-a nie potwierdza zawartości ani obrazu.</p></div>
-          </> : <p className="hint">Brak zapamiętanych konwerterów.</p>}{data.discovery_error && <ErrorNotice text={data.discovery_error}/>}</>}
-          {diagnosticTab === 'files' && <><h3>Pliki profili</h3><p className="panel-subtitle">Sprawdź lokalne pliki LUT.</p><div className="diagnostic-files">{data.profiles.map(p => <div className="check-row" key={p.profile.name}><span>{p.profile.name}</span><button disabled={!!busy} onClick={() => void act('Sprawdzanie…', () => API.CheckProfile(p.profile.name), 'Plik jest poprawny.')}><Icon name="check"/>Sprawdź</button></div>)}{!data.profiles.length && <p className="hint">Nie dodano profili.</p>}</div></>}
-          {diagnosticTab === 'app' && <><h3>Aplikacja</h3><p className="panel-subtitle">Wersja i lokalizacja danych</p><dl className="data-rows"><div><dt>Wersja</dt><dd>{data.version}</dd></div><div className="stacked"><dt>Konfiguracja</dt><dd><code>{data.config_path}</code></dd></div></dl></>}
-          {diagnosticTab === 'history' && <><h3>Historia czynności</h3><p className="panel-subtitle">Bieżąca sesja aplikacji</p>{data.activity.length ? <ol className="activity-list">{data.activity.map((a, i) => <li key={i} className={a.error ? 'activity-error' : ''}><time>{time(a.at)}</time><span>{a.message}</span></li>)}</ol> : <p className="hint">Brak czynności.</p>}</>}
+          {diagnosticTab === 'connection' && <><h3>{t("USB connection")}</h3>{device ? <>
+            {data.devices.length > 1 ? <label className="diagnostic-picker">{t("Converter")}<select value={device.serial} onChange={e => setSelected(e.target.value)}>{data.devices.map(d => <option key={d.serial} value={d.serial}>{d.alias}</option>)}</select></label> : <p className="panel-subtitle">{device.alias}</p>}
+            <div className="connection-state"><Badge t={t} state={statusOf(device)}/><button className="quiet-button" disabled={!!busy} onClick={() => void act(t("Refreshing…"), () => API.Refresh())}><Icon name="refresh"/>{t("Refresh")}</button></div>
+            <dl className="data-rows"><div><dt>{t("USB serial number")}</dt><dd><code>{device.serial}</code></dd></div><div><dt>{t("Last checked")}</dt><dd>{time(currentStatus?.checked_at)}</dd></div><div><dt>{t("Device name")}</dt><dd>{field('DeviceName')}</dd></div><div><dt>{t("Firmware")}</dt><dd>{field('ReleaseVersion')}</dd></div></dl>
+            {currentStatus?.error && <ErrorNotice t={t} text={currentStatus.error}/>}
+            <div className="panel-section"><div className="section-heading"><h4>{t("Read from converter")}</h4><button disabled={!!busy || statusOf(device) !== 'online'} onClick={() => void act(t("Reading…"), () => API.ReadDevice(device.serial))}>{t("Read")}</button></div><dl className="data-rows"><div><dt>{t("LUT name")}</dt><dd>{field('LutName')}</dd></div><div><dt>{t("Last read")}</dt><dd>{time(read?.captured_at)}</dd></div></dl><p className="hint">{t("Reading the LUT name only confirms its label. Check the image on your monitor.")}</p></div>
+          </> : <p className="hint">{t("No saved converters.")}</p>}{data.discovery_error && <ErrorNotice t={t} text={data.discovery_error}/>}</>}
+          {diagnosticTab === 'files' && <><h3>{t("Profile files")}</h3><p className="panel-subtitle">{t("Check the local LUT files.")}</p><div className="diagnostic-files">{data.profiles.map(p => <div className="check-row" key={p.profile.name}><span>{p.profile.name}</span><button disabled={!!busy} onClick={() => void act(t("Checking…"), () => API.CheckProfile(p.profile.name), t("File validated."))}><Icon name="check"/>{t("Check")}</button></div>)}{!data.profiles.length && <p className="hint">{t("No profiles added.")}</p>}</div></>}
+          {diagnosticTab === 'app' && <><h3>{t("App")}</h3><p className="panel-subtitle">{t("Version and data location")}</p><dl className="data-rows"><div><dt>{t("Version")}</dt><dd>{data.version}</dd></div><div className="stacked"><dt>{t("Configuration")}</dt><dd><code>{data.config_path}</code></dd></div></dl></>}
+          {diagnosticTab === 'history' && <><h3>{t("Activity history")}</h3><p className="panel-subtitle">{t("Current app session")}</p>{data.activity.length ? <ol className="activity-list">{data.activity.map((a, i) => <li key={i} className={a.error ? 'activity-error' : ''}><time>{time(a.at)}</time><span>{a.message}</span></li>)}</ol> : <p className="hint">{t("No activity.")}</p>}</>}
           </div>
         </div>}
-        {notice && <div className="dialog-notice" role="status">{notice.error ? <ErrorNotice text={notice.text}/> : notice.text}</div>}
-      </> : <form onSubmit={submit}><div className="modal-heading"><h2 id="dialog-title">{modal === 'remember' ? 'Dodaj konwerter' : modal === 'rename' ? 'Zmień alias' : editing ? 'Edytuj profil' : 'Dodaj profil'}</h2><button type="button" className="icon-button" aria-label="Zamknij formularz" disabled={!!busy} onClick={() => setModal(null)}><Icon name="close"/></button></div>
-        <p className="hint">{modal === 'remember' ? 'Podłącz USB. Nazwę możemy odczytać z urządzenia.' : modal === 'rename' ? 'Nazwa widoczna tylko w tej aplikacji.' : ''}</p>
-        <label>{modal === 'profile' ? 'Nazwa profilu' : 'Alias'}<input autoFocus value={name} maxLength={96} required={modal !== 'remember'} placeholder={modal === 'profile' ? 'np. LG OLED · Rec.709 / HDR PQ' : modal === 'remember' ? 'Oryginalna nazwa urządzenia' : ''} onChange={e => setName(e.target.value)}/></label>
-        {modal === 'remember' && <details className="advanced-form"><summary>Wybór po serialu</summary><label>Serial USB<input value={serial} onChange={e => setSerial(e.target.value)} placeholder="Gdy podłączonych jest kilka urządzeń"/></label></details>}
-        {modal === 'profile' && <><div className="form-grid"><label>Konwerter<select required value={deviceAlias} onChange={e => setDeviceAlias(e.target.value)}>{!data?.devices.length && <option value="">Podłącz konwerter…</option>}{data?.devices.map(d => <option key={d.serial} value={d.alias}>{d.alias}</option>)}</select></label><label>Etykieta<select value={label} onChange={e => setLabel(e.target.value)}><option>SDR</option><option>HDR</option></select></label></div><div className="profile-file-field"><label>Plik LUT{data?.luts.length ? <select required value={lutID} onChange={e => setLutID(e.target.value)}>{!data.luts.some(l => l.sha256 === lutID) && <option value="">Wybierz plik…</option>}{data.luts.map(l => <option key={l.sha256} value={l.sha256}>{l.source_name}</option>)}</select> : <span className="file-empty">Nie wybrano pliku</span>}</label><button className={data?.luts.length ? 'quiet-button file-import' : 'file-import choose-file'} type="button" disabled={!!busy} onClick={() => void replaceLUT()}><Icon name="import"/>{data?.luts.length ? 'Wybierz inny plik…' : 'Wybierz plik LUT…'}</button></div></>}
-        {notice?.error && <ErrorNotice text={notice.text}/>}
-        <div className="modal-actions"><button type="button" disabled={!!busy} onClick={() => setModal(null)}>Anuluj</button><button className="primary" disabled={!!busy || (modal === 'profile' && (!data?.luts.some(l => l.sha256 === lutID) || !deviceAlias))} type="submit">{busy || (modal === 'remember' ? 'Odczytaj i dodaj' : editing ? 'Zapisz zmiany' : modal === 'profile' ? 'Dodaj profil' : 'Zapisz')}</button></div>
+        {notice && <div className="dialog-notice" role="status">{notice.error ? <ErrorNotice t={t} text={notice.text}/> : notice.text}</div>}
+      </> : <form onSubmit={submit}><div className="modal-heading"><h2 id="dialog-title">{modal === 'remember' ? t("Add converter") : modal === 'rename' ? t("Rename converter") : editing ? t("Edit profile") : t("Add profile")}</h2><button type="button" className="icon-button" aria-label={t("Close form")} disabled={!!busy} onClick={() => setModal(null)}><Icon name="close"/></button></div>
+        <p className="hint">{modal === 'remember' ? t("Connect over USB. The app can read the name from the converter.") : modal === 'rename' ? t("The name appears only in this app.") : ''}</p>
+        <label>{modal === 'profile' ? t("Profile name") : t("Alias")}<input autoFocus value={name} maxLength={96} required={modal !== 'remember'} placeholder={modal === 'profile' ? t("e.g. LG OLED · Rec.709 / HDR PQ") : modal === 'remember' ? t("Original device name") : ''} onChange={e => setName(e.target.value)}/></label>
+        {modal === 'remember' && <details className="advanced-form"><summary>{t("Select by serial number")}</summary><label>{t("USB serial number")}<input value={serial} onChange={e => setSerial(e.target.value)} placeholder={t("When several converters are connected")}/></label></details>}
+        {modal === 'profile' && <><div className="form-grid"><label>{t("Converter")}<select required value={deviceAlias} onChange={e => setDeviceAlias(e.target.value)}>{!data?.devices.length && <option value="">{t("Connect a converter…")}</option>}{data?.devices.map(d => <option key={d.serial} value={d.alias}>{d.alias}</option>)}</select></label><label>{t("Label")}<select value={label} onChange={e => setLabel(e.target.value)}><option>SDR</option><option>HDR</option></select></label></div><div className="profile-file-field"><label>{t("LUT file")}{data?.luts.length ? <select required value={lutID} onChange={e => setLutID(e.target.value)}>{!data.luts.some(l => l.sha256 === lutID) && <option value="">{t("Select a file…")}</option>}{data.luts.map(l => <option key={l.sha256} value={l.sha256}>{l.source_name}</option>)}</select> : <span className="file-empty">{t("No file selected")}</span>}</label><button className={data?.luts.length ? 'quiet-button file-import' : 'file-import choose-file'} type="button" disabled={!!busy} onClick={() => void replaceLUT()}><Icon name="import"/>{data?.luts.length ? t("Select another file…") : t("Select a LUT file…")}</button></div></>}
+        {notice?.error && <ErrorNotice t={t} text={notice.text}/>}
+        <div className="modal-actions"><button type="button" disabled={!!busy} onClick={() => setModal(null)}>{t("Cancel")}</button><button className="primary" disabled={!!busy || (modal === 'profile' && (!data?.luts.some(l => l.sha256 === lutID) || !deviceAlias))} type="submit">{busy || (modal === 'remember' ? t("Read and add") : editing ? t("Save changes") : modal === 'profile' ? t("Add profile") : t("Save"))}</button></div>
       </form>}
     </dialog>
   </div>;

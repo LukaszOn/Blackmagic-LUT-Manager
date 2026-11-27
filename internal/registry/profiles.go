@@ -109,15 +109,15 @@ func (s *Store) UpdateProfile(ctx context.Context, oldName, expected, name, labe
 			if strings.EqualFold(p.Name, oldName) {
 				index = i
 			} else if strings.EqualFold(p.Name, name) {
-				return false, errors.New("Ta nazwa profilu jest już używana")
+				return false, errors.New("That profile name is already in use")
 			}
 		}
 		if index < 0 {
-			return false, errors.New("Profil już nie istnieje")
+			return false, errors.New("The profile no longer exists")
 		}
 		p := c.Profiles[index]
 		if p.UpdatedAt.Format(time.RFC3339Nano) != expected {
-			return false, errors.New("Profil zmienił się. Otwórz edycję ponownie")
+			return false, errors.New("The profile changed. Open the editor again.")
 		}
 		for _, d := range c.Devices {
 			if strings.EqualFold(d.Alias, alias) {
@@ -126,7 +126,7 @@ func (s *Store) UpdateProfile(ctx context.Context, oldName, expected, name, labe
 			}
 		}
 		if serial == "" {
-			return false, errors.New("Nie znaleziono konwertera")
+			return false, errors.New("Converter not found")
 		}
 		if p.Name == name && p.Label == label && p.DeviceSerial == serial && p.LUTSHA256 == hash {
 			entry = p
@@ -145,13 +145,13 @@ func (s *Store) DeleteProfile(ctx context.Context, name, expected string) error 
 		for i, p := range c.Profiles {
 			if strings.EqualFold(p.Name, name) {
 				if p.UpdatedAt.Format(time.RFC3339Nano) != expected {
-					return false, errors.New("Profil zmienił się. Otwórz go ponownie")
+					return false, errors.New("The profile changed. Open it again.")
 				}
 				c.Profiles = append(c.Profiles[:i], c.Profiles[i+1:]...)
 				return true, nil
 			}
 		}
-		return false, errors.New("Profil już nie istnieje")
+		return false, errors.New("The profile no longer exists")
 	})
 }
 func (s *Store) Profile(ctx context.Context, name string) (ProfileBinding, error) {

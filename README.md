@@ -1,28 +1,31 @@
 # Blackmagic LUT Manager
 
-Szukałem wygodniejszego sposobu na zmianę LUT-ów w moim konwerterze Blackmagic. Chciałem zapisać osobne profile SDR i HDR i móc szybko wrócić do tego, którego akurat potrzebuję. Z pomocą AI zbudowałem aplikację na Windows do wgrywania LUT-ów przez USB do Blackmagic Design Micro Converter BiDirectional SDI/HDMI 12G.
+[Polska wersja](README.pl.md)
 
-Aplikacja importuje pliki `.cube` w rozmiarze 33×33×33 i przypisuje je do profili konwertera. W zakładce **Konwertery** wybierz profil, kliknij **Wgraj** i potwierdź plik oraz urządzenie. Możesz też osobno włączać LUT na wyjściach HDMI i SDI. Przed zmianą zamknij Blackmagic Converters Setup.
+I wanted an easier way to switch between the SDR and HDR LUTs I use with my Blackmagic converter. I built this Windows app with help from AI so I could save those profiles and switch between them without opening Blackmagic Converters Setup every time.
 
-## Pobieranie
+The app imports 33×33×33 `.cube` files and uploads them over USB to a Blackmagic Design Micro Converter BiDirectional SDI/HDMI 12G. In **Converters**, select a profile, click **Upload**, and confirm the file and converter. You can also turn the LUT on or off separately for HDMI and SDI. Close Blackmagic Converters Setup before making changes.
 
-- **Instalator** `LUTManager-0.13.2-Setup-r2.exe` dodaje skrót w menu Start i opcjonalny skrót na pulpicie. Instalacja dotyczy bieżącego użytkownika.
-- **Portable** `LUTManager-0.13.2-windows-x64.zip` wystarczy rozpakować i uruchomić `LUTManager.exe`.
+## Download
 
-Oba pliki i ich sumy SHA-256 znajdziesz w [wydaniu 0.13.2](https://github.com/LukaszOn/Blackmagic-LUT-Manager/releases/tag/v0.13.2). Ustawienia, profile i kopie plików LUT są w `%LOCALAPPDATA%\LUTManager`. Aktualizacja i odinstalowanie zachowują te dane.
+- **Installer** `LUTManager-0.13.3-Setup.exe` installs for the current Windows user and adds a Start menu shortcut. You can also add a desktop shortcut.
+- **Portable** Extract `LUTManager-0.13.3-windows-x64.zip` and run `LUTManager.exe`.
 
-## Zgodność
+Both Windows x64 downloads and their SHA-256 checksums are on the [v0.13.3 release page](https://github.com/LukaszOn/Blackmagic-LUT-Manager/releases/tag/v0.13.3). The app opens in English by default. Choose **Settings → Language → Polski** to switch to Polish. Your settings, profiles and LUT library stay in `%LOCALAPPDATA%\LUTManager` when you update or uninstall.
 
-- Windows 10 lub 11 x64 z [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
-- Jeden sprawdzony konwerter **Micro Converter BiDirectional SDI/HDMI 12G** z firmware **9.0.1** i sterownikiem **Blackmagic MicroConverters 12.2.1.0**. Program sprawdza też sumę pliku sterownika. Sterownik i WebView2 instalujesz osobno.
-- Wcześniejsze próby na sprzęcie objęły wgranie LUT-a z porównaniem obrazu i zmianę obu przełączników wyjść. Potwierdzenie nazwy LUT-a po wgraniu oznacza, że konwerter zwrócił oczekiwaną nazwę. Obraz sprawdź na monitorze.
-- Tryb demo (`.\LUTManager.exe gui --demo`) działa bez konwertera. [Komendy Stream Deck](docs/streamdeck.md) obsługują okno i diagnostykę. Zapis LUT-a potwierdzasz w aplikacji.
+## Compatibility
 
-To mój niezależny projekt, bez powiązania z Blackmagic Design. Nie gwarantuję poprawnego działania na każdej konfiguracji. Jeśli coś nie działa, [zgłoś problem w GitHub Issues](https://github.com/LukaszOn/Blackmagic-LUT-Manager/issues). Podaj model konwertera, wersje Windows, firmware i sterownika oraz kroki do odtworzenia. Przed załączeniem logu usuń numery seryjne i prywatne ścieżki.
+- Windows 10 or 11 x64 with [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+- I tested one Micro Converter BiDirectional SDI/HDMI 12G with firmware **9.0.1** and the **Blackmagic MicroConverters 12.2.1.0** driver. The app also checks the driver's file checksum. Install the driver and WebView2 separately.
+- Earlier hardware tests covered an upload, a visual comparison, and toggling both outputs. The app reads back the name after upload. Check the image on your monitor to verify the result.
 
-## Budowanie
+Try the interface without hardware by running `.\LUTManager.exe gui --demo`. The [Stream Deck guide](docs/streamdeck.md) covers commands for the app window and diagnostics. Uploads require confirmation in the app.
 
-Na Windows x64 potrzebujesz Go, Node.js i npm. Skrypty wybierają Go 1.26.10 i Wails 3 v3.0.0-beta.34. Python i CGo są zbędne.
+This is my own project, independent of Blackmagic Design. It may behave differently on other setups. If you run into a problem, include your converter model, Windows version, firmware, driver version, and the steps to reproduce it. Remove serial numbers and private paths from logs before posting. [Report a problem](https://github.com/LukaszOn/Blackmagic-LUT-Manager/issues).
+
+## Build from source
+
+On Windows x64, install Go, Node.js and npm. The scripts use Go 1.26.10 and Wails v3.0.0-beta.34. Python and CGo are unnecessary.
 
 ```powershell
 .\scripts\setup-wails.ps1
@@ -30,10 +33,10 @@ Na Windows x64 potrzebujesz Go, Node.js i npm. Skrypty wybierają Go 1.26.10 i W
 .\scripts\package.ps1
 ```
 
-`build.ps1` buduje frontend, uruchamia testy i `go vet`, a potem zapisuje program w `bin/LUTManager.exe`. Instalator można zbudować osobno przy użyciu NSIS. [Instrukcja instalatora](docs/installer.md).
+`build.ps1` builds the frontend, runs the tests and `go vet`, and writes the executable to `bin/LUTManager.exe`. Use NSIS to build the installer. [Installer instructions](docs/installer.md).
 
-## Podziękowania i licencje
+## Credits and licenses
 
-Przy pracy nad obsługą konwertera pomogły mi materiały z projektu [blackmagic-firmware-re](https://github.com/micolous/blackmagic-firmware-re) autorstwa micolous. Do zrozumienia protokołu USB korzystałem też z [PyATEM](https://gitlab.com/MartijnBraam/pyatem) Martijna Braama i współtwórców OpenAtem.
+Micolous's [blackmagic-firmware-re](https://github.com/micolous/blackmagic-firmware-re) project helped me research the converter. I also used [PyATEM](https://gitlab.com/MartijnBraam/pyatem) by Martijn Braam and the OpenAtem contributors to understand the USB protocol.
 
-Licencje zależności są w [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). Kod aplikacji nie ma obecnie osobnej licencji.
+Dependency licenses are in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). The application code currently has no separate license.

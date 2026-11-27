@@ -29,23 +29,23 @@ func FromSnapshot(ctx context.Context, s Snapshot) (Plan, error) {
 		return Plan{}, err
 	}
 	if len(s.Data) != lut.PackedBytes {
-		return Plan{}, errors.New("Nieprawidłowy rozmiar kandydata LUT 33³")
+		return Plan{}, errors.New("Invalid size for a 33³ LUT payload")
 	}
 	if !utf8.ValidString(s.Name) || s.Name == "" || len(s.Name) > 63 || strings.TrimSpace(s.Name) != s.Name || strings.ContainsAny(s.Name, `/\:`) {
-		return Plan{}, errors.New("Nieprawidłowa nazwa pliku LUT")
+		return Plan{}, errors.New("Invalid LUT filename")
 	}
 	for _, c := range s.Name {
 		if unicode.IsControl(c) {
-			return Plan{}, errors.New("Nieprawidłowa nazwa pliku LUT")
+			return Plan{}, errors.New("Invalid LUT filename")
 		}
 	}
 	sum := sha256.Sum256(s.Data)
 	if hex.EncodeToString(sum[:]) != s.SHA256 {
-		return Plan{}, errors.New("Dane kandydata LUT nie zgadzają się z sumą")
+		return Plan{}, errors.New("The LUT payload does not match its checksum")
 	}
 	for i := 0; i < len(s.Data); i += 4 {
 		if binary.LittleEndian.Uint32(s.Data[i:])>>30 != 0 {
-			return Plan{}, errors.New("Dane wykraczają poza format RGB 10-bit")
+			return Plan{}, errors.New("Data is outside the 10-bit RGB range")
 		}
 	}
 	return Plan{name: s.Name, data: append([]byte(nil), s.Data...)}, nil

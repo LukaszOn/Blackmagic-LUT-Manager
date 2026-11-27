@@ -22,7 +22,7 @@ type candidatePackets struct {
 
 func (p *candidatePackets) expected() (upload.Request, error) {
 	if p.failed || p.step >= 44 {
-		return upload.Request{}, errors.New("Sesja kandydata LUT jest zakończona lub przerwana")
+		return upload.Request{}, errors.New("The LUT upload session has ended or was interrupted")
 	}
 	r := upload.Request{Value: p.ticket}
 	switch {
@@ -62,7 +62,7 @@ func (p *candidatePackets) control(ctx context.Context, r upload.Request) (uploa
 	}
 	if r.Type != want.Type || r.Code != want.Code || r.Value != want.Value || r.Index != 0 || r.Length != want.Length || !bytes.Equal(r.Payload, want.Payload) {
 		p.failed = true
-		return upload.Reply{}, errors.New("Pakiet nie odpowiada następnemu krokowi przygotowanego LUT-a")
+		return upload.Reply{}, errors.New("The packet does not match the next step of the prepared LUT upload")
 	}
 	if err := ctx.Err(); err != nil {
 		p.failed = true

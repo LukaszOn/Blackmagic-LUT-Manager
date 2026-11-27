@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-var ErrOutputWriterConflict = errors.New("Zamknij Blackmagic Converters Setup, aby zmienić wyjścia LUT.")
+var ErrOutputWriterConflict = errors.New("Close Blackmagic Converters Setup before changing LUT outputs.")
 
 // Setup's open device panel keeps a snapshot and Cancel writes it back, undoing
 // changes made by another client. Exclude the entire app rather than guessing
@@ -18,7 +18,7 @@ func checkOutputWriter(ctx context.Context, processes func() ([]string, error)) 
 	}
 	names, err := processes()
 	if err != nil {
-		return fmt.Errorf("Nie można sprawdzić, czy Converters Setup jest zamknięty: %w", err)
+		return fmt.Errorf("Could not check whether Converters Setup is closed: %w", err)
 	}
 	for _, name := range names {
 		if strings.EqualFold(name, "Blackmagic Converters Setup.exe") {

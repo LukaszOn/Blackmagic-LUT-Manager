@@ -27,7 +27,7 @@ func (c OutputChange) Validate(ctx context.Context) error {
 		return err
 	}
 	if c.Firmware != "9.0.1" || !time.Now().Before(c.ExpiresAt) || c.ExpiresAt.After(time.Now().Add(2*time.Minute)) {
-		return errors.New("Niepotwierdzone firmware lub wygasłe polecenie wyjścia LUT")
+		return errors.New("Could not confirm the firmware or the LUT output command expired")
 	}
 	return nil
 }

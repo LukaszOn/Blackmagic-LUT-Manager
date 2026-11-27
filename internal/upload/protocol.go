@@ -21,7 +21,7 @@ func selectField(call transfer, field string) (uint16, error) {
 		return 0, err
 	}
 	if len(reply.Data) != 2 {
-		return 0, errors.New("Nieprawidłowy ticket LUT")
+		return 0, errors.New("Invalid LUT ticket")
 	}
 	ticket := binary.LittleEndian.Uint16(reply.Data)
 	_, err = call(Request{Type: 0x40, Code: 11, Value: ticket, Length: uint16(len(field)), Payload: []byte(field)})
@@ -58,10 +58,10 @@ func readName(call transfer) (string, error) {
 	if i := bytes.IndexByte(b, 0); i >= 0 {
 		b = b[:i]
 	} else if len(b) == 255 {
-		return "", errors.New("Nazwa LUT-a może być ucięta")
+		return "", errors.New("The LUT name may be truncated")
 	}
 	if !utf8.Valid(b) {
-		return "", errors.New("Nazwa LUT-a nie jest UTF-8")
+		return "", errors.New("The LUT name is not valid UTF-8")
 	}
 	for _, c := range string(b) {
 		if unicode.IsControl(c) {

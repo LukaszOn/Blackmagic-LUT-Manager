@@ -71,3 +71,45 @@ func (s *Store) SetPreferences(ctx context.Context, auto, tray bool) (result err
 	}
 	return atomicWrite(ctx, filepath.Join(s.root, "preferences.json"), append(data, '\n'))
 }
+
+func (s *Store) Language() (string, error) {
+	f, err := openConfig(filepath.Join(s.root, "language"))
+	if errors.Is(err, os.ErrNotExist) {
+		return "en", nil
+	}
+	if err != nil {
+		return "en", err
+	}
+	defer f.Close()
+
+	data, err := io.ReadAll(io.LimitReader(f, 3))
+	if err != nil {
+		return "en", err
+	}
+	switch language := string(data); language {
+	case "en", "pl":
+		return language, nil
+	default:
+		return "en", errors.New("invalid display language")
+	}
+}
+
+// SetLanguage keeps the display language separate from preferences.json so
+// versions without language selection can still read the existing preferences.
+func (s *Store) SetLanguage(ctx context.Context, language string) (result error) {
+	if language != "en" && language != "pl" {
+		return errors.New("unsupported display language")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	if err := os.MkdirAll(s.root, 0700); err != nil {
+		return err
+	}
+	unlock, err := lock(ctx, filepath.Join(s.root, "preferences.lock"))
+	if err != nil {
+		return err
+	}
+	defer func() { result = errors.Join(result, unlock()) }()
+	return atomicWrite(ctx, filepath.Join(s.root, "language"), []byte(language))
+}

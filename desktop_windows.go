@@ -31,6 +31,13 @@ import (
 //go:embed all:frontend/dist
 var desktopAssets embed.FS
 
+func desktopText(language, english, polish string) string {
+	if language == "pl" {
+		return polish
+	}
+	return english
+}
+
 func runDesktop(parent context.Context, args []string) int {
 	f := flag.NewFlagSet("gui", flag.ContinueOnError)
 	root := f.String("config-dir", "", "local data directory")
@@ -98,14 +105,14 @@ func runDesktop(parent context.Context, args []string) int {
 	user, _ := os.UserHomeDir()
 	key := sha256.Sum256([]byte(user + "|" + s.store.Path()))
 	app := application.New(application.Options{
-		Name: "LUT Manager", Description: "Blackmagic converter library and profiles", Icon: desktopIcon(),
+		Name: "Blackmagic LUT Manager", Description: "Blackmagic converter library and profiles", Icon: desktopIcon(),
 		Services:       []application.Service{application.NewService(s)},
 		Assets:         application.AssetOptions{Handler: application.AssetFileServerFS(desktopAssets)},
 		Logger:         slog.New(slog.NewTextHandler(logFile, &slog.HandlerOptions{Level: slog.LevelWarn})),
 		OnShutdown:     cancel,
 		SingleInstance: &application.SingleInstanceOptions{UniqueID: fmt.Sprintf("lutmanager-%x", key[:12]), OnSecondInstanceLaunch: func(application.SecondInstanceData) { show() }},
 	})
-	title := "LUT Manager"
+	title := "Blackmagic LUT Manager"
 	if *demo {
 		title += " — DEMO"
 	}
@@ -129,20 +136,21 @@ func runDesktop(parent context.Context, args []string) int {
 		return server.Close, nil
 	}
 	s.pickFile = func() (string, error) {
-		return app.Dialog.OpenFile().SetTitle("Importuj LUT 33 × 33 × 33").AddFilter("3D LUT (*.cube)", "*.cube").AttachToWindow(window).PromptForSingleSelection()
+		return app.Dialog.OpenFile().SetTitle(desktopText(s.displayLanguage(), "Import a 33 × 33 × 33 LUT", "Importuj LUT 33 × 33 × 33")).AddFilter("3D LUT (*.cube)", "*.cube").AttachToWindow(window).PromptForSingleSelection()
 	}
 	s.hide = func() { window.Hide() }
 	tray := app.SystemTray.New()
 	tray.SetIcon(desktopIcon())
-	tray.SetTooltip("LUT Manager")
+	tray.SetTooltip("Blackmagic LUT Manager")
 	tray.OnClick(show)
 	menu := app.NewMenu()
-	menu.Add("Pokaż LUT Manager").OnClick(func(*application.Context) { show() })
-	menu.Add("Profile").OnClick(func(*application.Context) { s.navigate("profiles") })
-	menu.Add("Ustawienia").OnClick(func(*application.Context) { s.navigate("settings") })
-	menu.Add("Odśwież statusy").OnClick(func(*application.Context) { go func() { s.record("Odświeżenie z zasobnika", s.Refresh()) }() })
+	language := s.displayLanguage()
+	menu.Add(desktopText(language, "Show Blackmagic LUT Manager", "Pokaż LUT Manager")).OnClick(func(*application.Context) { show() })
+	menu.Add(desktopText(language, "Profiles", "Profile")).OnClick(func(*application.Context) { s.navigate("profiles") })
+	menu.Add(desktopText(language, "Settings", "Ustawienia")).OnClick(func(*application.Context) { s.navigate("settings") })
+	menu.Add(desktopText(language, "Refresh device status", "Odśwież statusy")).OnClick(func(*application.Context) { go func() { s.record("Refresh from the system tray", s.Refresh()) }() })
 	menu.AddSeparator()
-	menu.Add("Zakończ").OnClick(func(*application.Context) { app.Quit() })
+	menu.Add(desktopText(language, "Quit", "Zakończ")).OnClick(func(*application.Context) { app.Quit() })
 	tray.SetMenu(menu)
 	// Read the latest local profiles when the menu opens; no cached device state
 	// is interpreted as an applied profile and these actions never upload.
@@ -151,30 +159,31 @@ func runDesktop(parent context.Context, args []string) int {
 			entries, err := s.store.Profiles(s.ctx)
 			sort.Slice(entries, func(i, j int) bool { return entries[i].Profile.UpdatedAt.After(entries[j].Profile.UpdatedAt) })
 			application.InvokeAsync(func() {
+				language := s.displayLanguage()
 				menu.Clear()
-				menu.Add("Pokaż LUT Manager").OnClick(func(*application.Context) { show() })
-				menu.Add("Profile").OnClick(func(*application.Context) { s.navigate("profiles") })
-				recent := menu.AddSubmenu("Ostatnie profile — sprawdź plik")
+				menu.Add(desktopText(language, "Show Blackmagic LUT Manager", "Pokaż LUT Manager")).OnClick(func(*application.Context) { show() })
+				menu.Add(desktopText(language, "Profiles", "Profile")).OnClick(func(*application.Context) { s.navigate("profiles") })
+				recent := menu.AddSubmenu(desktopText(language, "Recent profiles · Check file", "Ostatnie profile — sprawdź plik"))
 				if err != nil {
-					recent.Add("Nie można odczytać profili").SetEnabled(false)
+					recent.Add(desktopText(language, "Could not read profiles", "Nie można odczytać profili")).SetEnabled(false)
 				} else if len(entries) == 0 {
-					recent.Add("Brak zapisanych profili").SetEnabled(false)
+					recent.Add(desktopText(language, "No saved profiles", "Brak zapisanych profili")).SetEnabled(false)
 				}
 				for _, entry := range entries[:min(5, len(entries))] {
 					name := entry.Profile.Name
 					recent.Add(name).OnClick(func(*application.Context) { s.navigate("profiles"); go func() { _, _ = s.CheckProfile(name) }() })
 				}
-				menu.Add("Ustawienia").OnClick(func(*application.Context) { s.navigate("settings") })
-				menu.Add("Odśwież statusy").OnClick(func(*application.Context) { go func() { s.record("Odświeżenie z zasobnika", s.Refresh()) }() })
+				menu.Add(desktopText(language, "Settings", "Ustawienia")).OnClick(func(*application.Context) { s.navigate("settings") })
+				menu.Add(desktopText(language, "Refresh device status", "Odśwież statusy")).OnClick(func(*application.Context) { go func() { s.record("Refresh from the system tray", s.Refresh()) }() })
 				menu.AddSeparator()
-				menu.Add("Zakończ").OnClick(func(*application.Context) { app.Quit() })
+				menu.Add(desktopText(language, "Quit", "Zakończ")).OnClick(func(*application.Context) { app.Quit() })
 				tray.SetMenu(menu)
 				tray.ShowMenu()
 			})
 		}()
 	})
 	if err := app.Run(); err != nil {
-		s.record("Uruchomienie aplikacji", err)
+		s.record("Start the app", err)
 		return 1
 	}
 	return 0

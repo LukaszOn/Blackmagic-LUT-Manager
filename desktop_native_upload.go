@@ -43,7 +43,7 @@ func (s *DesktopService) uploadTarget(ctx context.Context, serial string) (regis
 // this exact file and target before a separate, one-use confirmation call.
 func (s *DesktopService) PrepareProfileUpload(name, serial string) (string, error) {
 	if s.demo || s.checkUpload == nil {
-		return "", errors.New("Przygotowanie zapisu sprzętowego jest niedostępne")
+		return "", errors.New("Hardware upload preparation is unavailable")
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, 25*time.Second)
 	defer cancel()
@@ -55,7 +55,7 @@ func (s *DesktopService) PrepareProfileUpload(name, serial string) (string, erro
 	blocked := s.uploadBlocked[serial] || s.uploads[serial].Running
 	s.mu.RUnlock()
 	if blocked {
-		return "", errors.New("Konwerter jest zajęty lub poprzednia sesja nie została zamknięta")
+		return "", errors.New("The converter is busy or the previous session is still open")
 	}
 	binding, err := s.store.Profile(ctx, name)
 	if err != nil {
@@ -115,7 +115,7 @@ func (s *DesktopService) DiscardProfileUpload(token string) {
 
 func (s *DesktopService) ConfirmProfileUpload(token string, overwrite bool) error {
 	if !overwrite {
-		return errors.New("Brak potwierdzenia zastąpienia LUT-a")
+		return errors.New("Confirm replacing the current LUT")
 	}
 	if s.demo || !s.uploadEnabled || s.uploadNative == nil {
 		return metadata.ErrPhysicalUploadLocked
@@ -125,7 +125,7 @@ func (s *DesktopService) ConfirmProfileUpload(token string, overwrite bool) erro
 	delete(s.pendingUploads, token)
 	s.mu.Unlock()
 	if !exists {
-		return errors.New("Potwierdzenie wygasło lub zostało już użyte; przygotuj zapis ponownie")
+		return errors.New("That confirmation expired or was already used. Prepare the upload again.")
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, 20*time.Second)
 	defer cancel()
@@ -143,14 +143,14 @@ func (s *DesktopService) ConfirmProfileUpload(token string, overwrite bool) erro
 		return err
 	}
 	if binding.Profile != pending.Profile {
-		return errors.New("Profil zmienił się po przygotowaniu; wybierz go ponownie")
+		return errors.New("The profile changed after preparation. Select it again.")
 	}
 	target, err := s.uploadTarget(ctx, pending.Task.Serial)
 	if err != nil {
 		return err
 	}
 	if target.Alias != pending.Preview.Alias {
-		return errors.New("Nazwa celu zmieniła się; przygotuj zapis ponownie")
+		return errors.New("The target name changed. Prepare the upload again.")
 	}
 	entry, cube, err := s.lib.LoadCube(ctx, binding.Profile.LUTSHA256)
 	if err != nil {
@@ -161,7 +161,7 @@ func (s *DesktopService) ConfirmProfileUpload(token string, overwrite bool) erro
 		return err
 	}
 	if plan.Info().Name != pending.Task.Plan.Name {
-		return errors.New("Plik zmienił się po przygotowaniu")
+		return errors.New("The file changed after preparation")
 	}
 	if err := pending.Task.Expected.Validate(ctx, target.Serial, plan); err != nil {
 		return err
@@ -169,7 +169,7 @@ func (s *DesktopService) ConfirmProfileUpload(token string, overwrite bool) erro
 	s.mu.Lock()
 	if s.uploadBlocked[target.Serial] || s.uploads[target.Serial].Running {
 		s.mu.Unlock()
-		return errors.New("Konwerter jest zajęty lub sesja USB wymaga sprawdzenia")
+		return errors.New("The converter is busy or the USB session needs checking")
 	}
 	jobCtx, jobCancel := context.WithTimeout(s.ctx, 2*time.Minute)
 	s.uploadCancels[target.Serial] = jobCancel
@@ -211,7 +211,7 @@ func (s *DesktopService) runProfileUpload(ctx context.Context, cancel context.Ca
 			err = errors.Join(err, readErr)
 		}
 	}
-	s.record("Wgrywanie profilu: "+pending.Profile.Name, err)
+	s.record("Upload profile: "+pending.Profile.Name, err)
 	s.mu.Lock()
 	if raw, e := json.Marshal(r); e == nil {
 		fmt.Fprintf(s.log, "%s upload_result %s\n", time.Now().UTC().Format(time.RFC3339), raw)

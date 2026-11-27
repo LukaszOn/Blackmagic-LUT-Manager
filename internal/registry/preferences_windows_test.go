@@ -38,3 +38,31 @@ func TestPreferencesDefaultsPersistenceAndCorruption(t *testing.T) {
 		}
 	}
 }
+
+func TestLanguagePersistsSeparatelyFromPreferences(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	store, _ := New(root)
+	language, err := store.Language()
+	if err != nil || language != "en" {
+		t.Fatalf("default language: %q, %v", language, err)
+	}
+	if err := store.SetPreferences(ctx, false, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetLanguage(ctx, "pl"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetLanguage(ctx, "fr"); err == nil {
+		t.Fatal("accepted an unsupported language")
+	}
+	reopened, _ := New(root)
+	language, err = reopened.Language()
+	if err != nil || language != "pl" {
+		t.Fatalf("saved language: %q, %v", language, err)
+	}
+	prefs, err := reopened.Preferences(ctx)
+	if err != nil || prefs.AutoRefresh || !prefs.CloseToTray {
+		t.Fatalf("existing preferences changed: %+v, %v", prefs, err)
+	}
+}

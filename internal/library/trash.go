@@ -14,8 +14,8 @@ import (
 
 const TrashRetention = 30 * 24 * time.Hour
 
-var ErrTrashed = errors.New("LUT jest w koszu. Przywróć go w Bibliotece")
-var ErrExpired = errors.New("Upłynęło 30 dni. Tego LUT-a nie można już przywrócić")
+var ErrTrashed = errors.New("The LUT is in the trash. Restore it in the Library.")
+var ErrExpired = errors.New("The 30-day period has expired. This LUT can no longer be restored.")
 
 // A small atomic tombstone is the commit marker. Bytes stay in place until
 // expiry, so interruption cannot lose a restorable file between two moves.
@@ -39,7 +39,7 @@ func (l *Library) trashRecord(ctx context.Context, id string) (TrashEntry, error
 		return t, err
 	}
 	if t.Entry.SHA256 != id || t.DeletedAt.IsZero() || !t.ExpiresAt.Equal(t.DeletedAt.Add(TrashRetention)) {
-		return t, errors.New("Nieprawidłowy wpis kosza")
+		return t, errors.New("Invalid trash entry")
 	}
 	return t, nil
 }
@@ -118,7 +118,7 @@ func (l *Library) restoreAt(ctx context.Context, id string, now time.Time) error
 		return ErrExpired
 	}
 	if _, err := l.getStored(ctx, id); err != nil {
-		return fmt.Errorf("Nie można przywrócić pliku: %w", err)
+		return fmt.Errorf("Could not restore the file: %w", err)
 	}
 	if err := ctx.Err(); err != nil {
 		return err

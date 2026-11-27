@@ -40,7 +40,7 @@ func simulationFixture(t *testing.T) (*DesktopService, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.CreateProfile("Test SDR", "SDR", "Monitor referencyjny", l.Entry.SHA256); err != nil {
+	if err := s.CreateProfile("Test SDR", "SDR", "Reference monitor", l.Entry.SHA256); err != nil {
 		t.Fatal(err)
 	}
 	return s, l.Entry.SHA256
@@ -126,7 +126,7 @@ func TestSimulationCompleteCancelTrashAndPhysicalGuard(t *testing.T) {
 	if err := s.StartSimulation("Test SDR", "DEMO-12G-A"); err == nil {
 		t.Fatal("physical guard bypassed")
 	}
-	if r := s.handleIPC(context.Background(), ipc.Request{Version: 1, Command: "simulate-profile", Name: "Test SDR", Device: "Monitor referencyjny"}); r.Code == 0 {
+	if r := s.handleIPC(context.Background(), ipc.Request{Version: 1, Command: "simulate-profile", Name: "Test SDR", Device: "Reference monitor"}); r.Code == 0 {
 		t.Fatal("real IPC accepted simulation")
 	}
 }
@@ -140,7 +140,7 @@ func TestSimulationCLIUsesSameServiceThroughRealIPC(t *testing.T) {
 	}
 	defer server.Close()
 	var out, stderr bytes.Buffer
-	if code := runApp(s.ctx, []string{"simulate-profile", "--name", "Test SDR", "--alias", "Monitor referencyjny", "--config-dir", filepath.Dir(s.store.Path())}, &out, &stderr); code != 0 {
+	if code := runApp(s.ctx, []string{"simulate-profile", "--name", "Test SDR", "--alias", "Reference monitor", "--config-dir", filepath.Dir(s.store.Path())}, &out, &stderr); code != 0 {
 		t.Fatal(code, stderr.String())
 	}
 	job := awaitJob(t, s, func(j desktopUpload) bool { return !j.Running })

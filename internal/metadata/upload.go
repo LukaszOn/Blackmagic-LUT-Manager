@@ -15,7 +15,7 @@ import (
 // can authorize that session after fresh identity and metadata checks.
 const physicalUploadEnabled = true
 
-var ErrPhysicalUploadLocked = errors.New("Zapis LUT-a wymaga potwierdzenia konkretnego pliku i konwertera")
+var ErrPhysicalUploadLocked = errors.New("LUT upload requires confirmation of the file and converter")
 
 func PhysicalUploadEnabled() bool { return physicalUploadEnabled }
 
@@ -135,7 +135,7 @@ func runBoundNativeCandidate(ctx context.Context, serial string, plan upload.Pla
 		return report, err
 	}
 	if serial == "" {
-		report.Error = "Serial nie może być pusty"
+		report.Error = "The serial number cannot be empty"
 		return report, errors.New(report.Error)
 	}
 	if expected != nil {
@@ -161,7 +161,7 @@ func runBoundNativeCandidate(ctx context.Context, serial string, plan upload.Pla
 			}
 		}
 		if firmware == "" {
-			return errors.New("Nie odczytano firmware")
+			return errors.New("Could not read the firmware version")
 		}
 		if expected != nil {
 			previous := ""
@@ -171,7 +171,7 @@ func runBoundNativeCandidate(ctx context.Context, serial string, plan upload.Pla
 				}
 			}
 			if expected.Firmware != firmware || expected.PreviousLUT != previous {
-				return errors.New("Stan konwertera zmienił się od potwierdzenia testu; zapis odrzucony")
+				return errors.New("The converter state changed after test confirmation. The write was rejected.")
 			}
 		}
 		adapter := &candidateAdapter{device: session, target: upload.Target{VID: 0x1edb, PID: 0xbe89, Serial: serial, Model: d.Description, Firmware: firmware, IdentityVerified: true, DriverVerified: true}, allow: !preflight, packets: candidatePackets{plan: plan.Snapshot()}}
@@ -197,7 +197,7 @@ func runBoundNativeCandidate(ctx context.Context, serial string, plan upload.Pla
 		}
 		raw, ok := wrapped.deviceSession.(candidateIOCTL)
 		if !ok {
-			return errors.New("Adapter zapisu nie jest dostępny")
+			return errors.New("The write adapter is unavailable")
 		}
 		adapter.packets.call = raw.candidateIOCTL
 		engine := upload.NewEngine(func(context.Context, string) (upload.Session, error) { return adapter, nil })
@@ -228,7 +228,7 @@ func runBoundNativeCandidate(ctx context.Context, serial string, plan upload.Pla
 		return report, result
 	}
 	if !report.HandleClosed {
-		result = fmt.Errorf("Nie potwierdzono zamknięcia sesji")
+		result = fmt.Errorf("Session closure could not be confirmed")
 		report.Error = result.Error()
 		return report, result
 	}

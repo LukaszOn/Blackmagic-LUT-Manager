@@ -48,7 +48,7 @@ func runConfirmedTestUpload(parent context.Context, args []string, out, stderr i
 	})
 	hashBytes, hashErr := hex.DecodeString(*sourceHash)
 	if f.NArg() != 0 || !*confirm || *profile == "" || *alias == "" || *serial == "" || *firmware == "" || !previousSet || hashErr != nil || len(hashBytes) != 32 || strings.ToLower(*sourceHash) != *sourceHash || *timeout <= 0 || *timeout > 2*time.Minute {
-		fmt.Fprintln(stderr, "Test wymaga potwierdzenia nadpisania, profilu, aliasu, serialu, sumy źródła, firmware i obecnej nazwy LUT-a")
+		fmt.Fprintln(stderr, "The test requires overwrite confirmation, the profile, alias, serial number, source checksum, firmware and current LUT name")
 		return 2
 	}
 	ctx, cancel := context.WithTimeout(parent, *timeout)
@@ -69,7 +69,7 @@ func runConfirmedTestUpload(parent context.Context, args []string, out, stderr i
 		return 1
 	}
 	if target.Serial != *serial || binding.Profile.LUTSHA256 != *sourceHash {
-		fmt.Fprintln(stderr, "Profil lub cel zmienił się od potwierdzenia; test odrzucony")
+		fmt.Fprintln(stderr, "The profile or target changed after confirmation. The test was rejected.")
 		return 1
 	}
 	lib, err := library.New(filepath.Dir(store.Path()))
@@ -88,7 +88,7 @@ func runConfirmedTestUpload(parent context.Context, args []string, out, stderr i
 		return 1
 	}
 	task := nativeUploadTask{Version: 1, Serial: target.Serial, Plan: plan.Snapshot(), Expected: &upload.Expectation{Serial: target.Serial, PackedSHA256: plan.Snapshot().SHA256, Firmware: *firmware, PreviousLUT: *previousLUT, ExpiresAt: time.Now().UTC().Add(2 * time.Minute)}}
-	fmt.Fprintln(stderr, "UWAGA: test zastąpi LUT na wskazanym konwerterze. Używaj wyłącznie na niekrytycznym torze. Nazwa po zapisie nie weryfikuje obrazu.")
+	fmt.Fprintln(stderr, "WARNING: This test replaces the LUT on the selected converter. Use a test video path. Check the image separately after upload.")
 	encoder := json.NewEncoder(out)
 	if err := encoder.Encode(struct {
 		Type         string `json:"type"`
@@ -111,7 +111,7 @@ func runConfirmedTestUpload(parent context.Context, args []string, out, stderr i
 		}
 	})
 	if streamErr != nil {
-		fmt.Fprintln(stderr, "Utracono wyjście testu; stan LUT-a wymaga sprawdzenia:", streamErr)
+		fmt.Fprintln(stderr, "Test output was lost. Check the LUT state:", streamErr)
 		return 6
 	}
 	if e := encoder.Encode(nativeUploadEvent{Type: "result", Report: &report}); e != nil {
@@ -132,7 +132,7 @@ func runConfirmedTestUpload(parent context.Context, args []string, out, stderr i
 		return 1
 	}
 	if report.Status != "name_confirmed" {
-		fmt.Fprintln(stderr, "Brak potwierdzonego wyniku testu")
+		fmt.Fprintln(stderr, "The test result could not be confirmed")
 		return 1
 	}
 	return 0

@@ -39,6 +39,7 @@ type DesktopService struct {
 	log               io.Writer
 	prefsMu           sync.Mutex
 	closeToTray       bool
+	language          string
 	view              desktopView
 	show              func()
 	quit              func()
@@ -88,6 +89,7 @@ type desktopSnapshot struct {
 	Profiles       []registry.ProfileBinding  `json:"profiles"`
 	Reads          map[string]metadata.Report `json:"reads"`
 	Activity       []desktopActivity          `json:"activity"`
+	Language       string                     `json:"language"`
 	CloseToTray    bool                       `json:"close_to_tray"`
 	Startup        startupState               `json:"startup"`
 	View           desktopView                `json:"view"`
@@ -128,6 +130,10 @@ func newDesktopService(ctx context.Context, root string, demo bool, diagnostic d
 	}
 	s.auto = prefs.AutoRefresh
 	s.closeToTray = prefs.CloseToTray
+	s.language, err = store.Language()
+	if err != nil {
+		s.record("Read display language", err)
+	}
 	if demo {
 		existing, err := store.List(ctx)
 		if err != nil {
@@ -137,7 +143,7 @@ func newDesktopService(ctx context.Context, root string, demo bool, diagnostic d
 		for _, d := range existing {
 			known[d.Serial] = true
 		}
-		for _, d := range []struct{ alias, serial string }{{"Monitor referencyjny", "DEMO-12G-A"}, {"Podgląd klienta", "DEMO-12G-B"}} {
+		for _, d := range []struct{ alias, serial string }{{"Reference monitor", "DEMO-12G-A"}, {"Client preview", "DEMO-12G-B"}} {
 			if known[d.serial] {
 				continue
 			}
@@ -202,7 +208,7 @@ func (s *DesktopService) Snapshot() (string, error) {
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return jsonResult(desktopSnapshot{Version: "0.13.2", Demo: s.demo, Auto: s.auto, ConfigPath: s.store.Path(), Devices: d, States: s.states, LUTs: luts, Trash: trash, Profiles: p, Reads: s.reads, Activity: s.activity, CloseToTray: s.closeToTray, Startup: startup, View: s.view, DiscoveryError: s.discoveryError, Uploads: s.uploads, UploadEnabled: s.uploadEnabled})
+	return jsonResult(desktopSnapshot{Version: "0.13.3", Language: s.language, Demo: s.demo, Auto: s.auto, ConfigPath: s.store.Path(), Devices: d, States: s.states, LUTs: luts, Trash: trash, Profiles: p, Reads: s.reads, Activity: s.activity, CloseToTray: s.closeToTray, Startup: startup, View: s.view, DiscoveryError: s.discoveryError, Uploads: s.uploads, UploadEnabled: s.uploadEnabled})
 }
 func (s *DesktopService) Refresh() error {
 	return s.refresh(s.ctx)
@@ -234,7 +240,7 @@ func (s *DesktopService) refresh(parent context.Context) error {
 		s.discoveryError = message
 		s.mu.Unlock()
 		if changed && discoveryErr != nil {
-			s.record("Wykrywanie konwerterów", discoveryErr)
+			s.record("Discover converters", discoveryErr)
 		}
 		devices, err = s.store.List(ctx)
 		if err != nil {
@@ -254,7 +260,7 @@ func (s *DesktopService) refresh(parent context.Context) error {
 		blocked := s.uploadBlocked[d.Serial]
 		s.mu.RUnlock()
 		if blocked {
-			states = append(states, availability.Status{Device: d, State: "unknown", CheckedAt: time.Now().UTC(), Error: "Nie potwierdzono zamknięcia poprzedniej operacji USB; dalsze operacje zablokowane w tej sesji"})
+			states = append(states, availability.Status{Device: d, State: "unknown", CheckedAt: time.Now().UTC(), Error: "The previous USB operation did not confirm closure. Further operations are blocked for this session."})
 			continue
 		}
 		one, done := context.WithTimeout(ctx, 15*time.Second)
@@ -278,9 +284,9 @@ func (s *DesktopService) monitor() {
 		if !time.Now().Before(nextCleanup) {
 			count, err := s.lib.PurgeExpired(s.ctx)
 			if err != nil {
-				s.record("Opróżnianie wygasłych wpisów kosza", err)
+				s.record("Remove expired entries from trash", err)
 			} else if count > 0 {
-				s.record(fmt.Sprintf("Usunięto trwale wygasłe LUT-y: %d", count), nil)
+				s.record(fmt.Sprintf("Permanently removed %d expired LUTs", count), nil)
 			}
 			nextCleanup = time.Now().Add(time.Minute)
 		}
@@ -289,7 +295,7 @@ func (s *DesktopService) monitor() {
 		s.mu.RUnlock()
 		if enabled {
 			if err := s.Refresh(); err != nil && s.ctx.Err() == nil {
-				s.record("Odświeżanie urządzeń", err)
+				s.record("Refresh devices", err)
 			} else {
 				s.readMissingMetadata(s.ctx)
 			}
@@ -338,6 +344,22 @@ func (s *DesktopService) readMissingMetadata(parent context.Context) {
 		s.mu.Unlock()
 	}
 }
+func (s *DesktopService) SetLanguage(language string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.store.SetLanguage(s.ctx, language); err != nil {
+		return err
+	}
+	s.language = language
+	return nil
+}
+
+func (s *DesktopService) displayLanguage() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.language
+}
+
 func (s *DesktopService) SetAuto(enabled bool) error        { return s.setPreference(&enabled, nil) }
 func (s *DesktopService) SetCloseToTray(enabled bool) error { return s.setPreference(nil, &enabled) }
 func (s *DesktopService) setPreference(auto, tray *bool) error {
@@ -362,7 +384,7 @@ func (s *DesktopService) setPreference(auto, tray *bool) error {
 }
 func (s *DesktopService) SetAutostart(enabled bool) error {
 	if s.startupSet == nil {
-		return errors.New("Autostart jest dostępny tylko dla standardowej konfiguracji, poza demo")
+		return errors.New("Start with Windows is available with the default configuration in real mode")
 	}
 	s.prefsMu.Lock()
 	defer s.prefsMu.Unlock()
@@ -398,7 +420,7 @@ func (s *DesktopService) readDeviceLocked(ctx context.Context, serial string) (s
 	blocked := s.uploadBlocked[serial]
 	s.mu.RUnlock()
 	if blocked {
-		return "", errors.New("Nie potwierdzono zamknięcia poprzedniej operacji USB")
+		return "", errors.New("The previous USB operation did not confirm closure")
 	}
 	devices, err := s.store.List(ctx)
 	if err != nil {
@@ -411,11 +433,11 @@ func (s *DesktopService) readDeviceLocked(ctx context.Context, serial string) (s
 		}
 	}
 	if !found {
-		return "", errors.New("Konwerter nie jest zapisany w aplikacji")
+		return "", errors.New("The converter is not saved in the app")
 	}
 	var report metadata.Report
 	if s.demo {
-		report = metadata.Report{Mode: "demo", Status: "demo", CapturedAt: time.Now().UTC(), Fields: []metadata.Field{{Name: "DeviceName", Value: "Konwerter demonstracyjny", Status: "demo"}, {Name: "ReleaseVersion", Value: "Symulacja", Status: "demo"}, {Name: "LutName", Value: "Przykładowy Rec.709.cube", Status: "demo"}}}
+		report = metadata.Report{Mode: "demo", Status: "demo", CapturedAt: time.Now().UTC(), Fields: []metadata.Field{{Name: "DeviceName", Value: "Demo converter", Status: "demo"}, {Name: "ReleaseVersion", Value: "Simulation", Status: "demo"}, {Name: "LutName", Value: "Sample Rec.709.cube", Status: "demo"}}}
 		s.mu.Lock()
 		state, exists := s.demoOutputs[serial]
 		if !exists {
@@ -435,9 +457,9 @@ func (s *DesktopService) readDeviceLocked(ctx context.Context, serial string) (s
 		var output, stderr bytes.Buffer
 		code := s.diagnostic(ctx, []string{"--serial", serial, "--timeout", "15s"}, &output, &stderr, false)
 		if e := json.Unmarshal(output.Bytes(), &report); e != nil {
-			err = fmt.Errorf("Odczyt urządzenia: %s", stderr.String())
+			err = fmt.Errorf("Read converter: %s", stderr.String())
 		} else if code != 0 {
-			err = fmt.Errorf("Odczyt urządzenia: %s", report.Error)
+			err = fmt.Errorf("Read converter: %s", report.Error)
 		}
 	}
 	s.mu.Lock()
@@ -457,7 +479,7 @@ func (s *DesktopService) readDeviceLocked(ctx context.Context, serial string) (s
 }
 func (s *DesktopService) RememberDevice(serial, alias string) (string, error) {
 	if s.demo {
-		return "", errors.New("Tryb demo nie wyszukuje sprzętu USB")
+		return "", errors.New("USB discovery is unavailable in demo mode")
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, 45*time.Second)
 	defer cancel()
@@ -476,9 +498,9 @@ func (s *DesktopService) RememberDevice(serial, alias string) (string, error) {
 	code := runRegistry(ctx, args, &out, &stderr, s.diagnostic)
 	var err error
 	if code != 0 {
-		err = fmt.Errorf("Nie zapisano konwertera: %s", stderr.String())
+		err = fmt.Errorf("Could not save converter: %s", stderr.String())
 	}
-	s.record("Zapamiętanie konwertera", err)
+	s.record("Save converter", err)
 	return out.String(), err
 }
 func (s *DesktopService) RenameDevice(alias, name string) error {
@@ -488,7 +510,7 @@ func (s *DesktopService) RenameDevice(alias, name string) error {
 }
 func (s *DesktopService) ImportLUT(alias string) (string, error) {
 	if s.pickFile == nil {
-		return "", errors.New("Wybór pliku jest niedostępny")
+		return "", errors.New("File selection is unavailable")
 	}
 	path, err := s.pickFile()
 	// Wails beta.34 exposes its internal Windows cancellation error as text,
@@ -506,7 +528,7 @@ func (s *DesktopService) ImportLUT(alias string) (string, error) {
 	ctx, cancel := context.WithTimeout(s.ctx, 30*time.Second)
 	defer cancel()
 	result, err := s.lib.Import(ctx, path, alias)
-	s.record("Import LUT-a do biblioteki", err)
+	s.record("Import LUT into the library", err)
 	if err != nil {
 		return "", err
 	}
@@ -516,14 +538,14 @@ func (s *DesktopService) CreateProfile(name, label, alias, id string) error {
 	ctx, cancel := context.WithTimeout(s.ctx, 15*time.Second)
 	defer cancel()
 	_, err := (profiles.Service{Store: s.store, Library: s.lib}).Create(ctx, name, label, alias, id)
-	s.record("Zapis lokalnego profilu: "+name, err)
+	s.record("Save local profile: "+name, err)
 	return err
 }
 func (s *DesktopService) CheckProfile(name string) (string, error) {
 	ctx, cancel := context.WithTimeout(s.ctx, 15*time.Second)
 	defer cancel()
 	r, err := (profiles.Service{Store: s.store, Library: s.lib}).Check(ctx, name)
-	s.record("Sprawdzenie lokalnego profilu: "+name, err)
+	s.record("Check local profile: "+name, err)
 	if err != nil {
 		return "", err
 	}
@@ -540,7 +562,7 @@ func (s *DesktopService) UpdateProfile(oldName, expected, name, label, alias, id
 
 func (s *DesktopService) DeleteProfile(name, expected string) error {
 	err := s.store.DeleteProfile(s.ctx, name, expected)
-	s.record("Usunięcie profilu: "+name, err)
+	s.record("Delete profile: "+name, err)
 	return err
 }
 
@@ -555,7 +577,7 @@ func (s *DesktopService) RestoreLUT(id string) error {
 	ctx, cancel := context.WithTimeout(s.ctx, 15*time.Second)
 	defer cancel()
 	err := s.lib.Restore(ctx, id)
-	s.record("Przywrócenie LUT-a z kosza", err)
+	s.record("Restore LUT from trash", err)
 	return err
 }
 func (s *DesktopService) HideWindow() {

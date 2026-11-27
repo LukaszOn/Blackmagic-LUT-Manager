@@ -42,13 +42,13 @@ func (s *DesktopService) discover(ctx context.Context, known []registry.Device) 
 			code := s.diagnostic(one, []string{"--device", d.InstanceID, "--timeout", "15s"}, &data, &stderr, true)
 			var id metadata.IdentityReport
 			if code != 0 {
-				return fmt.Errorf("%s: identyfikacja niedostępna: %s", d.Description, strings.TrimSpace(stderr.String()))
+				return fmt.Errorf("%s: device identity unavailable: %s", d.Description, strings.TrimSpace(stderr.String()))
 			}
 			if err := json.Unmarshal(data.Bytes(), &id); err != nil {
 				return err
 			}
 			if id.Mode != "real" || !id.ReadOnly || !id.HandleClosed || id.SettingWrites != 0 || id.Status != "identity_read_from_device" || id.Identity.USBSerialStatus != "read_from_usb_descriptor" || id.Identity.USBSerial == "" {
-				return errors.New("Niepotwierdzona tożsamość konwertera")
+				return errors.New("Could not confirm the converter's identity")
 			}
 			serial := id.Identity.USBSerial
 			if serials[serial] {

@@ -59,22 +59,22 @@ func runOutputs(ctx context.Context, serial string, change *OutputChange, backen
 		}
 		if firmware != "9.0.1" {
 			if change == nil {
-				report.OutputsError = "Niepotwierdzone firmware dla przełączników LUT"
+				report.OutputsError = "Could not confirm firmware compatibility for LUT outputs"
 				return nil
 			}
-			return errors.New("Niepotwierdzone firmware dla przełączników LUT")
+			return errors.New("Could not confirm firmware compatibility for LUT outputs")
 		}
 		if change != nil {
 			if err := change.Validate(ctx); err != nil {
 				return err
 			}
 			if change.Firmware != firmware {
-				return errors.New("Firmware zmieniło się")
+				return errors.New("The firmware version changed")
 			}
 		}
 		raw, ok := s.(outputPacketSession)
 		if !ok {
-			return errors.New("Brak transportu wyjść LUT")
+			return errors.New("The LUT output transport is unavailable")
 		}
 		packets := &outputPackets{change: change, call: raw.outputPacket}
 		err = readOrChangeOutputs(ctx, packets, &report)
@@ -144,7 +144,7 @@ func readOrChangeOutputs(ctx context.Context, p *outputPackets, report *OutputRe
 				}
 			}
 			if len(data) != 1 || (data[0] != 0 && data[0] != 1) {
-				return state, fmt.Errorf("Nieznana wartość %s: %x", field, data)
+				return state, fmt.Errorf("Unknown %s value: %x", field, data)
 			}
 			if out == "hdmi" {
 				state.HDMI = data[0] == 1
@@ -164,7 +164,7 @@ func readOrChangeOutputs(ctx context.Context, p *outputPackets, report *OutputRe
 		return nil
 	}
 	if before != p.change.Expected {
-		return errors.New("Stan wyjść zmienił się; odśwież dane i wybierz ponownie")
+		return errors.New("The output state changed. Refresh and select it again.")
 	}
 	want := before
 	if p.change.Output == "hdmi" {
@@ -191,7 +191,7 @@ func readOrChangeOutputs(ctx context.Context, p *outputPackets, report *OutputRe
 		return err
 	}
 	if after != want {
-		return errors.New("Odczyt wyjść po zapisie nie potwierdził zmiany")
+		return errors.New("Output readback did not confirm the change")
 	}
 	report.Outputs = &after
 	return nil

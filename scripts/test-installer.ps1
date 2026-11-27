@@ -56,7 +56,7 @@ try {
     }
     if (-not $ready) { throw 'Installed demo did not become ready.' }
     $snapshot = (Get-Content -Raw -LiteralPath (Join-Path $testRoot 'demo-status.json') | ConvertFrom-Json).data
-    if (-not $snapshot.demo -or $snapshot.version -ne $appVersion) { throw 'Wrong installed runtime or mode.' }
+    if (-not $snapshot.demo -or $snapshot.version -ne $appVersion -or $snapshot.language -ne "en") { throw 'Wrong installed runtime or mode.' }
     $checks['installed_demo_launch'] = 'PASS'
     Run-Setup ('/S /D=' + $installDir) 10
     $blocked = Start-Process -FilePath $uninstaller -ArgumentList ('/S _?=' + $installDir) -WindowStyle Hidden -Wait -PassThru

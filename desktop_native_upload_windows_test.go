@@ -96,7 +96,7 @@ func TestDesktopUploadRequiresOneUseConfirmationAndReadsActualState(t *testing.T
 		return metadata.NativeUploadReport{Status: "name_confirmed", HandleClosed: true, SettingWrites: 37, Upload: &upload.Result{Mode: "real", State: "name_confirmed", Name: p.Info().Name, NameConfirmed: true, HandleClosed: true, TotalBytes: 143748, BytesAcknowledged: 143748, CountEvidence: upload.DriverBufferCount}}, nil
 	}
 	p := previewForTest(t, s)
-	if writes != 0 || *checks != 1 || p.File != "identity.cube" || p.Alias != "Monitor referencyjny" {
+	if writes != 0 || *checks != 1 || p.File != "identity.cube" || p.Alias != "Reference monitor" {
 		t.Fatal(p, writes, *checks)
 	}
 	if err := s.ConfirmProfileUpload(p.Token, false); err == nil || writes != 0 {
@@ -137,7 +137,7 @@ func TestDesktopUploadRejectsChangedProfileExpiredTrashAndDisabled(t *testing.T)
 			switch kind {
 			case "profile":
 				b, _ := s.store.Profile(s.ctx, "Test SDR")
-				if err := s.UpdateProfile("Test SDR", b.Profile.UpdatedAt.Format(time.RFC3339Nano), "Changed", "HDR", "Monitor referencyjny", id); err != nil {
+				if err := s.UpdateProfile("Test SDR", b.Profile.UpdatedAt.Format(time.RFC3339Nano), "Changed", "HDR", "Reference monitor", id); err != nil {
 					t.Fatal(err)
 				}
 			case "expired":

@@ -43,10 +43,10 @@ func TestDesktopDemoLocalWorkflowNeverTouchesUSB(t *testing.T) {
 	if err := json.Unmarshal([]byte(raw), &imported); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.CreateProfile("Profil testowy", "SDR", "Monitor referencyjny", imported.Entry.SHA256); err != nil {
+	if err := s.CreateProfile("Profil testowy", "SDR", "Reference monitor", imported.Entry.SHA256); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RenameDevice("Monitor referencyjny", "Nowy alias"); err != nil {
+	if err := s.RenameDevice("Reference monitor", "Nowy alias"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.CheckProfile("Profil testowy"); err != nil {

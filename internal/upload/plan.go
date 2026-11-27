@@ -34,11 +34,11 @@ func Prepare(ctx context.Context, cube *lut.Cube, name string) (Plan, error) {
 	// 63 bytes is a conservative application policy for the candidate writer,
 	// not a measured firmware limit. Never silently truncate or encode a path.
 	if !utf8.ValidString(name) || strings.TrimSpace(name) != name || name == "" || len(name) > 63 || strings.ContainsAny(name, `/\:`) {
-		return Plan{}, errors.New("Nazwa LUT-a musi być nazwą pliku UTF-8 o długości 1–63 bajtów, bez ścieżki")
+		return Plan{}, errors.New("Use a UTF-8 LUT filename of 1 to 63 bytes, without its directory path")
 	}
 	for _, c := range name {
 		if unicode.IsControl(c) {
-			return Plan{}, errors.New("Nazwa LUT-a zawiera niedozwolony znak")
+			return Plan{}, errors.New("The LUT name contains an invalid character")
 		}
 	}
 	data, err := lut.PackCandidate33(ctx, cube)

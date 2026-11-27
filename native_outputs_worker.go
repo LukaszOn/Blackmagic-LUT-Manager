@@ -28,7 +28,7 @@ func decodeOutputTask(ctx context.Context, r io.Reader) (outputTask, error) {
 		return task, err
 	}
 	if len(b) > 4096 {
-		return task, errors.New("Zbyt duże polecenie wyjścia")
+		return task, errors.New("Output command is too large")
 	}
 	d := json.NewDecoder(bytes.NewReader(b))
 	d.DisallowUnknownFields()
@@ -36,7 +36,7 @@ func decodeOutputTask(ctx context.Context, r io.Reader) (outputTask, error) {
 		return task, err
 	}
 	if d.Decode(new(any)) != io.EOF || task.Version != 1 || task.Serial == "" {
-		return task, errors.New("Nieprawidłowe polecenie wyjścia")
+		return task, errors.New("Invalid output command")
 	}
 	if err = (metadata.Selector{Serial: task.Serial}).Validate(); err != nil {
 		return task, err
@@ -98,10 +98,10 @@ func nativeOutputsProcess(ctx context.Context, serial string, change *metadata.O
 	d := json.NewDecoder(bytes.NewReader(stdout.Bytes()))
 	d.DisallowUnknownFields()
 	if err = d.Decode(&r); err != nil || d.Decode(new(any)) != io.EOF || ctx.Err() != nil || cmd.Process == nil || r.WorkerPID != cmd.Process.Pid || r.Serial != serial || r.SchemaVersion != 1 || r.Mode != "real" {
-		return metadata.OutputReport{}, errors.New("Brak wiarygodnego raportu wyjść; nie potwierdzono zamknięcia sesji USB")
+		return metadata.OutputReport{}, errors.New("The output report is invalid and USB session closure was not confirmed")
 	}
 	if runErr != nil {
-		return r, fmt.Errorf("Zmiana/odczyt wyjść: %s", r.Error)
+		return r, fmt.Errorf("Read or change outputs: %s", r.Error)
 	}
 	if err = validateOutputResult(task, r); err != nil {
 		r.HandleClosed = false
@@ -113,31 +113,31 @@ func nativeOutputsProcess(ctx context.Context, serial string, change *metadata.O
 
 func validateOutputResult(task outputTask, r metadata.OutputReport) error {
 	if !r.HandleClosed || r.Error != "" || r.DriverHash != metadata.DriverSHA256 || len(r.DriverAPI) != 2 || r.DriverAPI[0] != 5 || r.DriverAPI[1] != 0 || r.Identity == nil || r.Identity.USBSerial != task.Serial || r.Identity.USBSerialStatus != "read_from_usb_descriptor" || r.Selection == nil || !r.Selection.SnapshotChecked || r.Selection.RequestedSerial != task.Serial || r.Selection.Status != "selected_by_usb_serial" || r.Device == nil || r.Device.InstanceID != r.Selection.SelectedInstanceID {
-		return errors.New("Niepotwierdzona tożsamość lub zamknięcie sesji wyjść")
+		return errors.New("Could not confirm device identity or output session closure")
 	}
 	for _, c := range r.Selection.Candidates {
 		if !c.HandleClosed {
-			return errors.New("Niezamknięty kandydat USB")
+			return errors.New("A candidate USB device was left open")
 		}
 	}
 	if r.Device.Description != "Micro Converter BiDirectional SDI/HDMI 12G" || r.Device.Service != "MicroConverters.NTamd64" || r.Device.DriverVersion != "12.2.1.0" {
-		return errors.New("Niepotwierdzony model lub sterownik wyjść LUT")
+		return errors.New("Could not confirm the converter model or LUT output driver")
 	}
 	if r.USBControlAttempts != len(r.Transfers)+r.Selection.USBControlAttempts {
-		return errors.New("Niezgodny licznik żądań wyjść")
+		return errors.New("Unexpected output request count")
 	}
 	writeRequests := 0
 	for _, tr := range r.Transfers {
 		if tr.Error != "" {
-			return errors.New("Błąd transferu w raporcie sukcesu")
+			return errors.New("The success report contains a transfer error")
 		}
 		if tr.Request == 4 || tr.Request == 20 {
-			return errors.New("Niedozwolona operacja w raporcie wyjść")
+			return errors.New("The output report contains a disallowed operation")
 		}
 		if tr.Request == 13 {
 			writeRequests++
 			if task.Change == nil {
-				return errors.New("Zapis podczas odczytu wyjść")
+				return errors.New("A write occurred during output readback")
 			}
 			field := "LutHdmiOutEnable"
 			if task.Change.Output == "sdi" {
@@ -153,23 +153,23 @@ func validateOutputResult(task outputTask, r metadata.OutputReport) error {
 		}
 	}
 	if writeRequests != r.SettingWrites {
-		return errors.New("Niepotwierdzona liczba zapisów wyjść")
+		return errors.New("Could not confirm the output write count")
 	}
 	if task.Change == nil {
 		if !r.ReadOnly || r.SettingWrites != 0 || r.Change != nil || r.Status != "metadata_read_from_device" {
-			return errors.New("Raport odczytu zawiera operację zapisu")
+			return errors.New("The read report contains a write")
 		}
 		if r.Outputs == nil && r.OutputsError == "" {
-			return errors.New("Brak stanu wyjść w raporcie odczytu")
+			return errors.New("The read report is missing the output state")
 		}
 		if r.Outputs != nil && len(r.Transfers) != 15 {
-			return errors.New("Niepełny odczyt wyjść")
+			return errors.New("Incomplete output read")
 		}
 		return nil
 	}
 	c := task.Change
 	if r.ReadOnly || r.Status != "outputs_confirmed" || r.Outputs == nil || r.Before == nil || *r.Before != c.Expected || r.Change == nil || r.Change.Output != c.Output || r.Change.Enabled != c.Enabled || r.Change.Expected != c.Expected || r.Change.Firmware != c.Firmware || !r.Change.ExpiresAt.Equal(c.ExpiresAt) {
-		return errors.New("Nie potwierdzono wybranego wyjścia LUT")
+		return errors.New("Could not confirm the selected LUT output")
 	}
 	want := c.Expected
 	if c.Output == "hdmi" {
@@ -182,14 +182,14 @@ func validateOutputResult(task outputTask, r metadata.OutputReport) error {
 		writes = 0
 	}
 	if *r.Outputs != want || r.SettingWrites != writes {
-		return errors.New("Odczyt po zapisie lub liczba zapisów wyjść są niezgodne")
+		return errors.New("Output readback or write count differs from the expected result")
 	}
 	transfers := 15
 	if writes == 1 {
 		transfers = 24
 	}
 	if len(r.Transfers) != transfers {
-		return errors.New("Niepełna sekwencja zmiany wyjść")
+		return errors.New("Incomplete output change sequence")
 	}
 	foundFirmware := false
 	for _, f := range r.Fields {
@@ -198,7 +198,7 @@ func validateOutputResult(task outputTask, r metadata.OutputReport) error {
 		}
 	}
 	if !foundFirmware {
-		return errors.New("Brak potwierdzenia firmware w raporcie zapisu")
+		return errors.New("The write report does not confirm the firmware version")
 	}
 	return nil
 }

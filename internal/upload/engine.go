@@ -91,7 +91,7 @@ func (e *Engine) gate(serial string) chan struct{} {
 func (e *Engine) Run(parent context.Context, serial string, plan Plan, opts Options, progress func(Progress)) (result Result, err error) {
 	result = Result{Mode: "unverified_transport", Serial: serial, Name: plan.name, State: "error", TotalBytes: len(plan.data), CountEvidence: "exact"}
 	if e == nil || e.open == nil || serial == "" || strings.TrimSpace(serial) != serial || len(serial) > 256 || len(plan.data) != lut.PackedBytes || plan.name == "" || opts.Timeout < 0 || opts.TransferTimeout < 0 {
-		err = errors.New("Nieprawidłowy plan, konwerter lub transport")
+		err = errors.New("Invalid upload plan, converter or transport")
 		result.Error = err.Error()
 		return result, err
 	}
@@ -158,7 +158,7 @@ func (e *Engine) Run(parent context.Context, serial string, plan Plan, opts Opti
 	quarantined := e.unsafe[serial]
 	e.mu.Unlock()
 	if quarantined {
-		return result, errors.New("Poprzednia sesja nie została zamknięta. Kolejne operacje tego konwertera są zablokowane")
+		return result, errors.New("The previous session did not close. Further operations on this converter are blocked.")
 	}
 	emit("opening", 0)
 	session, err = e.open(ctx, serial)
@@ -166,7 +166,7 @@ func (e *Engine) Run(parent context.Context, serial string, plan Plan, opts Opti
 		return result, err
 	}
 	if session == nil {
-		return result, errors.New("Transport nie otworzył sesji")
+		return result, errors.New("The transport did not open a session")
 	}
 	emit("checking", 0)
 	one, done := context.WithTimeout(ctx, opts.TransferTimeout)
@@ -184,7 +184,7 @@ func (e *Engine) Run(parent context.Context, serial string, plan Plan, opts Opti
 		return result, inspectErr
 	}
 	if target.VID != 0x1edb || target.PID != 0xbe89 || target.Model != Model || target.Serial != serial || !target.IdentityVerified || !target.DriverVerified || target.Firmware == "" {
-		return result, errors.New("Niepotwierdzona tożsamość, model lub sterownik konwertera")
+		return result, errors.New("Could not confirm the converter identity, model or driver")
 	}
 	call := func(req Request) (Reply, error) {
 		if err := ctx.Err(); err != nil {
@@ -207,14 +207,14 @@ func (e *Engine) Run(parent context.Context, serial string, plan Plan, opts Opti
 		if reply.CountEvidence == DriverBufferCount {
 			result.CountEvidence = DriverBufferCount
 		} else if reply.CountEvidence != "" && reply.CountEvidence != "exact" {
-			return reply, errors.New("Nieznany rodzaj potwierdzenia długości transferu")
+			return reply, errors.New("Unknown transfer length confirmation type")
 		}
 		if req.Type&0x80 == 0 {
 			if reply.Transferred != int(req.Length) || len(reply.Data) != 0 {
-				return reply, errors.New("Niepełny transfer OUT; brak ponowienia")
+				return reply, errors.New("The OUT transfer was incomplete. No retry was attempted.")
 			}
 		} else if reply.Transferred != len(reply.Data) || reply.Transferred < 1 || reply.Transferred > int(req.Length) {
-			return reply, errors.New("Nieprawidłowa długość transferu IN")
+			return reply, errors.New("Invalid IN transfer length")
 		}
 		return reply, nil
 	}
@@ -239,7 +239,7 @@ func (e *Engine) Run(parent context.Context, serial string, plan Plan, opts Opti
 		return result, err
 	}
 	if name != plan.name {
-		return result, fmt.Errorf("Nazwa po zapisie nie zgadza się: %q", name)
+		return result, fmt.Errorf("Unexpected LUT name after writing: %q", name)
 	}
 	result.NameConfirmed = true
 	// Completion confirms only the protocol sequence and name readback. Unknown

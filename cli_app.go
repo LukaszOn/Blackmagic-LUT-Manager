@@ -96,7 +96,7 @@ func (s *DesktopService) handleIPC(ctx context.Context, r ipc.Request) ipc.Respo
 		result, err = s.CheckProfile(r.Name)
 	case "simulate-profile", "cancel-simulation":
 		if !s.demo {
-			err = fmt.Errorf("Symulacja jest dostępna tylko w demo; zapis USB pozostaje wyłączony")
+			err = fmt.Errorf("Simulation is available only in demo mode. This command performs no USB writes.")
 			break
 		}
 		d, e := s.store.Resolve(ctx, r.Device)

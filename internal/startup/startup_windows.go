@@ -41,7 +41,7 @@ func statusAt(path, exe string) (bool, error) {
 		return false, err
 	}
 	if !strings.EqualFold(value, expected) {
-		return false, fmt.Errorf("wpis autostartu wskazuje inną lokalizację; nie został zmieniony: %s", value)
+		return false, fmt.Errorf("the existing startup entry points to another location: %s", value)
 	}
 	return true, nil
 }

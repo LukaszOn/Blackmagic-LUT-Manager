@@ -13,7 +13,9 @@
 /docs/*
 !/docs/installer.md
 !/docs/release.md
+!/docs/release.pl.md
 !/docs/streamdeck.md
+!/docs/streamdeck.pl.md
 /frontend/bindings/
 /scripts/capture-usb-start.ps1
 /scripts/inspect-converter-features.mjs

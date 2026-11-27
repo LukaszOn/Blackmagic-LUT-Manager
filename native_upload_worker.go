@@ -38,7 +38,7 @@ func decodeNativeTask(ctx context.Context, input io.Reader) (nativeUploadTask, u
 		return task, upload.Plan{}, err
 	}
 	if len(b) > maxNativeTaskBytes {
-		return task, upload.Plan{}, errors.New("Zbyt duże zadanie natywnego procesu")
+		return task, upload.Plan{}, errors.New("Native worker job is too large")
 	}
 	d := json.NewDecoder(bytes.NewReader(b))
 	d.DisallowUnknownFields()
@@ -49,7 +49,7 @@ func decodeNativeTask(ctx context.Context, input io.Reader) (nativeUploadTask, u
 		return task, upload.Plan{}, errors.New("Nadmiarowe dane zadania")
 	}
 	if task.Version != 1 || task.Serial == "" {
-		return task, upload.Plan{}, errors.New("Nieprawidłowa wersja lub serial zadania")
+		return task, upload.Plan{}, errors.New("Invalid job version or serial number")
 	}
 	if err := (metadata.Selector{Serial: task.Serial}).Validate(); err != nil {
 		return task, upload.Plan{}, err
@@ -93,7 +93,7 @@ func runNativeUploadWorkerModes(parent context.Context, args []string, input io.
 	}
 	if *mode == "upload" {
 		if task.Expected == nil {
-			fmt.Fprintln(stderr, "Brak potwierdzonego celu i danych testu")
+			fmt.Fprintln(stderr, "Missing confirmed target and test data")
 			return 2
 		}
 		if err := task.Expected.Validate(ctx, task.Serial, plan); err != nil {
@@ -159,7 +159,7 @@ type cappedOutput struct {
 
 func (b *cappedOutput) Write(p []byte) (int, error) {
 	if len(p) > b.limit-b.Len() {
-		return 0, errors.New("Przekroczony limit wyjścia procesu")
+		return 0, errors.New("Worker output exceeded its size limit")
 	}
 	return b.Buffer.Write(p)
 }
@@ -178,7 +178,7 @@ func nativeCheckCommand(ctx context.Context, exe string, args []string, task nat
 		return report, err
 	}
 	if len(data) > maxNativeTaskBytes {
-		return report, errors.New("Zbyt duże zadanie procesu")
+		return report, errors.New("Worker job is too large")
 	}
 	if _, _, err := decodeNativeTask(ctx, bytes.NewReader(data)); err != nil {
 		return report, err
@@ -193,12 +193,12 @@ func nativeCheckCommand(ctx context.Context, exe string, args []string, task nat
 	cmd.WaitDelay = time.Second
 	runErr := cmd.Run()
 	if ctx.Err() != nil {
-		return report, fmt.Errorf("Proces przygotowania przerwany; zamknięcie uchwytu niepotwierdzone: %w", ctx.Err())
+		return report, fmt.Errorf("Preparation was interrupted before handle closure was confirmed: %w", ctx.Err())
 	}
 	d := json.NewDecoder(bytes.NewReader(stdout.Bytes()))
 	d.DisallowUnknownFields()
 	if err := d.Decode(&report); err != nil {
-		return report, fmt.Errorf("Niepełny raport procesu: %w; %s", err, stderr.String())
+		return report, fmt.Errorf("Incomplete worker report: %w; %s", err, stderr.String())
 	}
 	if d.Decode(new(any)) != io.EOF {
 		return report, errors.New("Nadmiarowe dane raportu procesu")
@@ -216,25 +216,25 @@ func nativeCheckCommand(ctx context.Context, exe string, args []string, task nat
 }
 func validateNativePreflight(task nativeUploadTask, r metadata.NativeUploadReport) error {
 	if r.Plan.Size != 33 || r.Plan.Points != 35937 || r.Plan.Chunks != 36 || r.Plan.HardwareVerified || r.DriverCountEvidence != upload.DriverBufferCount {
-		return errors.New("Niepotwierdzony format lub sposób liczenia transferów")
+		return errors.New("Could not confirm the transfer format or how transfers were counted")
 	}
 	if r.SchemaVersion != 1 || r.Mode != "real" || r.Operation != "preflight" || r.Status != "preflight_passed_write_locked" || r.Serial != task.Serial || r.PackedSHA256 != task.Plan.SHA256 || r.Plan.Name != task.Plan.Name || r.Plan.Bytes != 143748 || !r.PreflightPassed || !r.HandleClosed || r.WritesEnabled || r.SettingWrites != 0 || r.Upload != nil || r.Error != "" {
-		return errors.New("Proces nie potwierdził odczytowego przygotowania właściwego LUT-a")
+		return errors.New("The worker did not confirm read-only preparation for the selected LUT")
 	}
 	if r.Identity == nil || r.Identity.USBSerial != task.Serial || r.Identity.USBSerialStatus != "read_from_usb_descriptor" || r.Selection == nil || !r.Selection.SnapshotChecked || r.Selection.Status != "selected_by_usb_serial" || r.Selection.RequestedSerial != task.Serial || r.Selection.SelectedInstanceID == "" || r.Device == nil || r.Device.InstanceID != r.Selection.SelectedInstanceID || r.Device.Description != upload.Model || r.DriverHash != metadata.DriverSHA256 || len(r.DriverAPI) != 2 || r.DriverAPI[0] != 5 || r.DriverAPI[1] != 0 {
-		return errors.New("Niepotwierdzona tożsamość, sterownik lub zamknięcie natywnego procesu")
+		return errors.New("The worker did not confirm device identity, driver or session closure")
 	}
 	matched := false
 	for _, c := range r.Selection.Candidates {
 		if !c.HandleClosed {
-			return errors.New("Proces nie zamknął wszystkich kandydatów")
+			return errors.New("The worker did not close all candidate devices")
 		}
 		if c.Matched && c.Serial == task.Serial && c.InstanceID == r.Device.InstanceID {
 			matched = true
 		}
 	}
 	if !matched {
-		return errors.New("Brak potwierdzonego kandydata po serialu")
+		return errors.New("No device matched the confirmed serial number")
 	}
 	for _, name := range []string{"DeviceName", "ReleaseVersion", "LutName"} {
 		found := false

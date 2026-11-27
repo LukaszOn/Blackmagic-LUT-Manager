@@ -25,7 +25,7 @@ func outputField(output string) (string, error) {
 	case "sdi":
 		return "LutSdiOutEnable", nil
 	default:
-		return "", errors.New("Nieznane wyjście LUT")
+		return "", errors.New("Unknown LUT output")
 	}
 }
 
@@ -35,7 +35,7 @@ func (p *outputPackets) expected() (Request, error) {
 		groups = 5
 	}
 	if p.failed || p.step >= groups*3 {
-		return Request{}, errors.New("Transakcja wyjść została zakończona lub przerwana")
+		return Request{}, errors.New("The output transaction has ended or was interrupted")
 	}
 	group, phase := p.step/3, p.step%3
 	write := p.change != nil && group == 2
@@ -60,7 +60,7 @@ func (p *outputPackets) expected() (Request, error) {
 			return Request{Type: 0xc0, Code: 12, Value: p.ticket, Length: 1}, nil
 		}
 		if !p.authorized {
-			return Request{}, errors.New("Brak potwierdzenia bieżącego stanu wyjść")
+			return Request{}, errors.New("Could not confirm the current output state")
 		}
 		value := byte(0)
 		if p.change.Enabled {
@@ -73,7 +73,7 @@ func (p *outputPackets) expected() (Request, error) {
 func (p *outputPackets) Control(ctx context.Context, req Request) ([]byte, error) {
 	want, err := p.expected()
 	if err == nil && (req.Type != want.Type || req.Code != want.Code || req.Value != want.Value || req.Length != want.Length || !bytes.Equal(req.Payload, want.Payload)) {
-		err = errors.New("Pakiet nie odpowiada transakcji wybranego wyjścia LUT")
+		err = errors.New("The packet does not match the transaction for the selected LUT output")
 	}
 	if err == nil {
 		err = ctx.Err()
@@ -100,7 +100,7 @@ func (p *outputPackets) Control(ctx context.Context, req Request) ([]byte, error
 		err = ctx.Err()
 	}
 	if err == nil && int(n) != len(packet) {
-		err = fmt.Errorf("Niepełny bufor odpowiedzi sterownika: %d", n)
+		err = fmt.Errorf("Incomplete driver response buffer: %d", n)
 	}
 	if err != nil {
 		p.failed = true

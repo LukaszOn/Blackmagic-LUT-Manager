@@ -32,7 +32,7 @@ func TestExperimentalCLIRequiresExactApprovalAndPreservesConfig(t *testing.T) {
 		r.Error = "MOCK"
 		return r, errors.New("MOCK")
 	}
-	args := []string{"--profile", "Test SDR", "--alias", "Monitor referencyjny", "--config-dir", root, "--expect-serial", "DEMO-12G-A", "--expect-source-sha256", id, "--expect-firmware", "MOCK", "--expect-lut-name", "old.cube"}
+	args := []string{"--profile", "Test SDR", "--alias", "Reference monitor", "--config-dir", root, "--expect-serial", "DEMO-12G-A", "--expect-source-sha256", id, "--expect-firmware", "MOCK", "--expect-lut-name", "old.cube"}
 	var out, stderr bytes.Buffer
 	if code := runConfirmedTestUpload(s.ctx, args, &out, &stderr, runner); code != 2 || calls != 0 {
 		t.Fatal(code)

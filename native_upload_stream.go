@@ -29,7 +29,7 @@ type uploadEventStream struct {
 
 func (s *uploadEventStream) Write(data []byte) (int, error) {
 	if s.total+len(data) > maxNativeReportBytes {
-		return 0, errors.New("Przekroczony limit postępu procesu")
+		return 0, errors.New("Worker progress exceeded its size limit")
 	}
 	s.total += len(data)
 	s.buffer = append(s.buffer, data...)
@@ -40,10 +40,10 @@ func (s *uploadEventStream) Write(data []byte) (int, error) {
 		}
 		line := s.buffer[:i]
 		if len(line) > 256<<10 {
-			return 0, errors.New("Zbyt duża ramka postępu")
+			return 0, errors.New("Progress frame is too large")
 		}
 		if s.final != nil {
-			return 0, errors.New("Dane po końcowym raporcie procesu")
+			return 0, errors.New("Data arrived after the final worker report")
 		}
 		var event nativeUploadEvent
 		decoder := json.NewDecoder(bytes.NewReader(line))
@@ -58,14 +58,14 @@ func (s *uploadEventStream) Write(data []byte) (int, error) {
 		case "progress":
 			p := event.Progress
 			if p == nil || event.Report != nil || p.Percent < 0 || p.Percent > 100 || p.Sent < 0 || p.Sent > 143748 || p.Total != 143748 {
-				return 0, errors.New("Nieprawidłowy postęp procesu")
+				return 0, errors.New("Invalid worker progress")
 			}
 			if s.progress != nil {
 				s.progress(*p)
 			}
 		case "result":
 			if event.Report == nil || event.Progress != nil {
-				return 0, errors.New("Nieprawidłowy raport końcowy")
+				return 0, errors.New("Invalid final worker report")
 			}
 			s.final = event.Report
 		default:
@@ -74,7 +74,7 @@ func (s *uploadEventStream) Write(data []byte) (int, error) {
 		s.buffer = s.buffer[i+1:]
 	}
 	if len(s.buffer) > 256<<10 {
-		return 0, errors.New("Niekompletna zbyt duża ramka")
+		return 0, errors.New("Incomplete oversized frame")
 	}
 	return len(data), nil
 }
@@ -90,11 +90,11 @@ func nativeUploadProcess(ctx context.Context, task nativeUploadTask, timeout tim
 }
 func nativeUploadCommand(ctx context.Context, exe string, args []string, task nativeUploadTask, progress func(upload.Progress)) (metadata.NativeUploadReport, error) {
 	if task.Expected == nil {
-		return metadata.NativeUploadReport{}, errors.New("Brak potwierdzonego testu")
+		return metadata.NativeUploadReport{}, errors.New("Missing confirmed test")
 	}
 	data, err := json.Marshal(task)
 	if err != nil || len(data) > maxNativeTaskBytes {
-		return metadata.NativeUploadReport{}, errors.New("Nieprawidłowy rozmiar zadania")
+		return metadata.NativeUploadReport{}, errors.New("Invalid job size")
 	}
 	_, plan, err := decodeNativeTask(ctx, bytes.NewReader(data))
 	if err != nil {
@@ -117,10 +117,10 @@ func nativeUploadCommand(ctx context.Context, exe string, args []string, task na
 		return metadata.NativeUploadReport{SchemaVersion: 1, Operation: "upload", Mode: "real", Status: "unverified", Serial: task.Serial, Plan: plan.Info(), PackedSHA256: task.Plan.SHA256, Error: err.Error()}, err
 	}
 	if ctx.Err() != nil {
-		return uncertain(fmt.Errorf("Test przerwany; wynik i zamknięcie sesji niepotwierdzone: %w", ctx.Err()))
+		return uncertain(fmt.Errorf("The test was interrupted before the result and session closure were confirmed: %w", ctx.Err()))
 	}
 	if stream.final == nil || len(bytes.TrimSpace(stream.buffer)) != 0 {
-		return uncertain(fmt.Errorf("Brak kompletnego wyniku procesu: %v; %s", runErr, stderr.String()))
+		return uncertain(fmt.Errorf("Incomplete worker result: %v; %s", runErr, stderr.String()))
 	}
 	r := *stream.final
 	if cmd.Process == nil || r.WorkerPID != cmd.Process.Pid || r.SchemaVersion != 1 || r.Mode != "real" || r.Operation != "upload" || r.Serial != task.Serial || r.PackedSHA256 != task.Plan.SHA256 || r.Plan != plan.Info() || r.SettingWrites < 0 || r.SettingWrites > 37 {
@@ -130,7 +130,7 @@ func nativeUploadCommand(ctx context.Context, exe string, args []string, task na
 		return uncertain(errors.New("Niepoprawny wynik transferu"))
 	}
 	if r.SettingWrites > 0 && r.Upload == nil {
-		return uncertain(errors.New("Brak szczegółów możliwego zapisu"))
+		return uncertain(errors.New("Missing details of a possible write"))
 	}
 	if r.Status == "name_confirmed" {
 		if err := validateCompletedNativeUpload(r); err != nil {
@@ -138,7 +138,7 @@ func nativeUploadCommand(ctx context.Context, exe string, args []string, task na
 		}
 	}
 	if r.Status == "unverified" {
-		return r, fmt.Errorf("LUT wymaga sprawdzenia obrazu: %s", r.Error)
+		return r, fmt.Errorf("Check the image after the LUT upload: %s", r.Error)
 	}
 	if runErr != nil {
 		return r, fmt.Errorf("Proces testu: %w; %s", runErr, stderr.String())
@@ -152,14 +152,14 @@ func nativeUploadCommand(ctx context.Context, exe string, args []string, task na
 func validateCompletedNativeUpload(r metadata.NativeUploadReport) error {
 	u := r.Upload
 	if !r.WritesEnabled || !r.HandleClosed || r.SettingWrites != 37 || u == nil || u.Mode != "real" || !u.HandleClosed || !u.NameConfirmed || u.State != "name_confirmed" || u.HardwareVerified || u.ControlAttempts != 44 || u.ValueWriteAttempts != 37 || u.BytesAcknowledged != 143748 || r.Error != "" || u.Error != "" {
-		return errors.New("Niepełna sekwencja lub niepotwierdzone zakończenie zapisu")
+		return errors.New("The write sequence was incomplete or its completion was not confirmed")
 	}
 	if u.CountEvidence == upload.DriverBufferCount {
 		if u.BytesSent != 0 {
-			return errors.New("Rozmiar bufora nie potwierdza liczby bajtów USB")
+			return errors.New("The buffer size does not confirm the number of USB bytes transferred")
 		}
 	} else if u.CountEvidence != "exact" || u.BytesSent != 143748 {
-		return errors.New("Nieprawidłowe potwierdzenie długości transferu")
+		return errors.New("Invalid transfer length confirmation")
 	}
 	return nil
 }

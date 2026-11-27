@@ -21,7 +21,7 @@ type desktopUpload struct {
 // into a real service fail before touching a file, opening USB or using a runner.
 func (s *DesktopService) StartSimulation(name, serial string) error {
 	if !s.demo || s.uploader == nil || s.simulator == nil {
-		return errors.New("Zapis na rzeczywistym konwerterze jest wyłączony. Symulacja jest dostępna tylko w demo")
+		return errors.New("Simulation is available only in demo mode")
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, 15*time.Second)
 	defer cancel()
@@ -51,7 +51,7 @@ func (s *DesktopService) StartSimulation(name, serial string) error {
 	}
 	s.mu.RUnlock()
 	if !online {
-		return errors.New("Konwerter demonstracyjny jest offline; odśwież status")
+		return errors.New("The demo converter is offline. Refresh its status.")
 	}
 	entry, cube, err := s.lib.LoadCube(ctx, binding.Profile.LUTSHA256)
 	if err != nil {
@@ -64,7 +64,7 @@ func (s *DesktopService) StartSimulation(name, serial string) error {
 	s.mu.Lock()
 	if s.simulationCancels[serial] != nil {
 		s.mu.Unlock()
-		return errors.New("Dla tego konwertera trwa już symulacja")
+		return errors.New("A simulation is already running for this converter")
 	}
 	jobCtx, jobCancel := context.WithCancel(s.ctx)
 	s.simulationCancels[serial] = jobCancel
@@ -91,7 +91,7 @@ func (s *DesktopService) StartSimulation(name, serial string) error {
 				delete(s.reads, serial)
 			}
 		} else {
-			s.reads[serial] = metadata.Report{Mode: "demo", Status: "demo", CapturedAt: time.Now().UTC(), Fields: []metadata.Field{{Name: "DeviceName", Value: "Konwerter demonstracyjny", Status: "demo"}, {Name: "ReleaseVersion", Value: "Symulacja", Status: "demo"}, {Name: "LutName", Value: plan.Info().Name, Status: "demo"}}}
+			s.reads[serial] = metadata.Report{Mode: "demo", Status: "demo", CapturedAt: time.Now().UTC(), Fields: []metadata.Field{{Name: "DeviceName", Value: "Demo converter", Status: "demo"}, {Name: "ReleaseVersion", Value: "Simulation", Status: "demo"}, {Name: "LutName", Value: plan.Info().Name, Status: "demo"}}}
 		}
 		s.uploads[serial] = job
 		delete(s.simulationCancels, serial)
@@ -102,7 +102,7 @@ func (s *DesktopService) StartSimulation(name, serial string) error {
 
 func (s *DesktopService) CancelSimulation(serial string) error {
 	if !s.demo {
-		return errors.New("Symulacja jest dostępna tylko w demo")
+		return errors.New("Simulation is available only in demo mode")
 	}
 	s.mu.RLock()
 	cancel := s.simulationCancels[serial]

@@ -8,5 +8,5 @@ import (
 )
 
 func ensureOutputWriterAvailable(ctx context.Context) error {
-	return errors.New("Wyjścia LUT wymagają sprawdzonego transportu Windows")
+	return errors.New("LUT outputs require the supported Windows transport")
 }

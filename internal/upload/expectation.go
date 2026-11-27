@@ -22,7 +22,7 @@ func (e Expectation) Validate(ctx context.Context, serial string, p Plan) error 
 	}
 	now := time.Now().UTC()
 	if e.Serial == "" || e.Serial != serial || e.PackedSHA256 != p.Snapshot().SHA256 || e.Firmware == "" || !now.Before(e.ExpiresAt) || e.ExpiresAt.After(now.Add(3*time.Minute)) {
-		return errors.New("Potwierdzenie testu nie pasuje do pliku/serialu albo wygasło")
+		return errors.New("The test confirmation expired or does not match the file or device serial number")
 	}
 	return nil
 }

@@ -103,11 +103,11 @@ func TestDesktopProfileEditDeleteNeverUsesUSB(t *testing.T) {
 	}
 	// Use the existing integration test's import path through the service separately;
 	// deletion itself must also work if its local file has gone missing.
-	p, err := s.store.CreateProfile(context.Background(), "Temporary", "SDR", "Monitor referencyjny", strings.Repeat("a", 64))
+	p, err := s.store.CreateProfile(context.Background(), "Temporary", "SDR", "Reference monitor", strings.Repeat("a", 64))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.UpdateProfile(p.Name, p.UpdatedAt.Format(time.RFC3339Nano), "Changed", "HDR", "Monitor referencyjny", strings.Repeat("b", 64)); err == nil {
+	if err := s.UpdateProfile(p.Name, p.UpdatedAt.Format(time.RFC3339Nano), "Changed", "HDR", "Reference monitor", strings.Repeat("b", 64)); err == nil {
 		t.Fatal("missing replacement LUT accepted")
 	}
 	if err := s.DeleteProfile(p.Name, p.UpdatedAt.Format(time.RFC3339Nano)); err != nil {

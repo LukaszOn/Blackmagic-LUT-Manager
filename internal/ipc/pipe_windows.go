@@ -164,7 +164,7 @@ func Call(ctx context.Context, root string, r Request) (Response, error) {
 	}
 	c, err := winio.DialPipeContext(ctx, path)
 	if err != nil {
-		return out, fmt.Errorf("aplikacja nie działa lub IPC jest niedostępne: %w", err)
+		return out, fmt.Errorf("the app is not running or local IPC is unavailable: %w", err)
 	}
 	defer c.Close()
 	stop := context.AfterFunc(ctx, func() { c.Close() })

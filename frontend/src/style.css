@@ -160,6 +160,7 @@ input::placeholder { color: #959da9; }
 .no-results { padding: 25px; color: var(--muted); }
 .preferences { padding: 0 0 12px; }
 .setting-row { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 28px; min-height: 68px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 400; }
+.setting-row select { width: auto; min-width: 130px; }
 .setting-row small { display: block; color: var(--muted); margin-top: 5px; font-size: 12px; }
 input[type=checkbox] { width: 18px; height: 18px; min-height: 18px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
 .settings-link { width: 100%; justify-content: space-between; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 17px 0; white-space: normal; text-align: left; }
