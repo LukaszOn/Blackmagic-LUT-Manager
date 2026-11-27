@@ -1,6 +1,6 @@
-Blackmagic LUT Manager 0.13.3
+Blackmagic LUT Manager 0.13.4
 
-Run LUTManager-0.13.3-Setup.exe and choose your language. Setup installs
+Run LUTManager-0.13.4-Setup.exe and choose your language. Setup installs
 for the current Windows user and adds a shortcut to the Start menu.
 You can also add a shortcut to the desktop.
 

@@ -1,6 +1,6 @@
-LUT Manager 0.13.3
+LUT Manager 0.13.4
 
-Uruchom LUTManager-0.13.3-Setup.exe i wybierz folder programu.
+Uruchom LUTManager-0.13.4-Setup.exe i wybierz folder programu.
 Instalacja dotyczy bieżącego użytkownika i nie wymaga administratora.
 Program znajdziesz w menu Start. Skrót na pulpicie jest opcjonalny.
 

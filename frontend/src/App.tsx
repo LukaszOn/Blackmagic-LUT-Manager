@@ -248,6 +248,12 @@ export default function App() {
           </div></section>
           <section className="settings-group"><h2>{t("Tools")}</h2><div className="settings-card"><button className="settings-link" onClick={() => openDiagnostics(null)}><span>{t("Diagnostics")}<small>{t("Connection, files and activity history")}</small></span><Icon name="arrow"/></button>
           <button className="settings-link" disabled={!!busy || data.demo} onClick={openRemember}><span>{t("Add converter manually")}<small>{t("Select by serial number")}</small></span><Icon name="plus"/></button></div></section>
+          <section className="settings-group" aria-labelledby="about-title">
+            <h2 id="about-title">{t("About")}</h2>
+            <div className="preferences">
+              <div className="setting-row"><span>{t("Author")}</span><span>Łukasz Oniszczuk</span></div>
+            </div>
+          </section>
           <button className="quiet-button hide-action" onClick={() => void act(t("Hiding…"), () => API.HideWindow())}><Icon name="tray"/>{t("Hide in system tray")}</button>
         </>}
       </>}

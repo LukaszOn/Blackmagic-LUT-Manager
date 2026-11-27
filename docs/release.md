@@ -1,11 +1,11 @@
-# Blackmagic LUT Manager 0.13.3
+# Blackmagic LUT Manager 0.13.4
 
 [Polska instrukcja](release.pl.md)
 
 Blackmagic LUT Manager uploads LUTs over USB to the Blackmagic Design Micro Converter BiDirectional SDI/HDMI 12G. It runs locally on Windows 10 or 11 x64 with WebView2 and a compatible Blackmagic driver. [Download WebView2 from Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/).
 
 - **Portable** Extract the ZIP and run `LUTManager.exe`.
-- **Installer** Run `LUTManager-0.13.3-Setup.exe`. It installs for the current user and adds a Start menu shortcut.
+- **Installer** Run `LUTManager-0.13.4-Setup.exe`. It installs for the current user and adds a Start menu shortcut.
 
 The app opens in English by default. Choose **Settings → Language → Polski** to switch to Polish. Settings, profiles and LUT copies live in `%LOCALAPPDATA%\LUTManager`. Close the app from the system tray before updating. If you use **Start with Windows**, turn it off before moving the EXE, then enable it from the new location.
 

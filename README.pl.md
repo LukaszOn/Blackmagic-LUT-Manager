@@ -8,10 +8,10 @@ Aplikacja importuje pliki `.cube` w rozmiarze 33×33×33 i przypisuje je do prof
 
 ## Pobieranie
 
-- **Instalator** `LUTManager-0.13.3-Setup.exe` dodaje skrót w menu Start i opcjonalny skrót na pulpicie. Instalacja dotyczy bieżącego użytkownika.
-- **Portable** `LUTManager-0.13.3-windows-x64.zip` wystarczy rozpakować i uruchomić `LUTManager.exe`.
+- **Instalator** `LUTManager-0.13.4-Setup.exe` dodaje skrót w menu Start i opcjonalny skrót na pulpicie. Instalacja dotyczy bieżącego użytkownika.
+- **Portable** `LUTManager-0.13.4-windows-x64.zip` wystarczy rozpakować i uruchomić `LUTManager.exe`.
 
-Oba pliki i ich sumy SHA-256 znajdziesz w [wydaniu 0.13.3](https://github.com/LukaszOn/Blackmagic-LUT-Manager/releases/tag/v0.13.3). Ustawienia, profile i kopie plików LUT są w `%LOCALAPPDATA%\LUTManager`. Aktualizacja i odinstalowanie zachowują te dane.
+Oba pliki i ich sumy SHA-256 znajdziesz w [wydaniu 0.13.4](https://github.com/LukaszOn/Blackmagic-LUT-Manager/releases/tag/v0.13.4). Ustawienia, profile i kopie plików LUT są w `%LOCALAPPDATA%\LUTManager`. Aktualizacja i odinstalowanie zachowują te dane.
 
 Domyślnie aplikacja uruchamia się po angielsku. Aby zmienić język, wybierz **Settings → Language → Polski**.
 

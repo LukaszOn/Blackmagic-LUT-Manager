@@ -8,10 +8,10 @@ The app imports 33×33×33 `.cube` files and uploads them over USB to a Blackmag
 
 ## Download
 
-- **Installer** `LUTManager-0.13.3-Setup.exe` installs for the current Windows user and adds a Start menu shortcut. You can also add a desktop shortcut.
-- **Portable** Extract `LUTManager-0.13.3-windows-x64.zip` and run `LUTManager.exe`.
+- **Installer** `LUTManager-0.13.4-Setup.exe` installs for the current Windows user and adds a Start menu shortcut. You can also add a desktop shortcut.
+- **Portable** Extract `LUTManager-0.13.4-windows-x64.zip` and run `LUTManager.exe`.
 
-Both Windows x64 downloads and their SHA-256 checksums are on the [v0.13.3 release page](https://github.com/LukaszOn/Blackmagic-LUT-Manager/releases/tag/v0.13.3). The app opens in English by default. Choose **Settings → Language → Polski** to switch to Polish. Your settings, profiles and LUT library stay in `%LOCALAPPDATA%\LUTManager` when you update or uninstall.
+Both Windows x64 downloads and their SHA-256 checksums are on the [v0.13.4 release page](https://github.com/LukaszOn/Blackmagic-LUT-Manager/releases/tag/v0.13.4). The app opens in English by default. Choose **Settings → Language → Polski** to switch to Polish. Your settings, profiles and LUT library stay in `%LOCALAPPDATA%\LUTManager` when you update or uninstall.
 
 ## Compatibility
 

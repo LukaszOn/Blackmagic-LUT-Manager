@@ -2,6 +2,10 @@
 
 [Polska historia zmian](CHANGELOG.pl.md)
 
+## 0.13.4
+
+- Added an author credit under **Settings → About**.
+
 ## 0.13.3
 
 - Made English the default for the app, system tray, installer and documentation.

@@ -208,7 +208,7 @@ func (s *DesktopService) Snapshot() (string, error) {
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return jsonResult(desktopSnapshot{Version: "0.13.3", Language: s.language, Demo: s.demo, Auto: s.auto, ConfigPath: s.store.Path(), Devices: d, States: s.states, LUTs: luts, Trash: trash, Profiles: p, Reads: s.reads, Activity: s.activity, CloseToTray: s.closeToTray, Startup: startup, View: s.view, DiscoveryError: s.discoveryError, Uploads: s.uploads, UploadEnabled: s.uploadEnabled})
+	return jsonResult(desktopSnapshot{Version: "0.13.4", Language: s.language, Demo: s.demo, Auto: s.auto, ConfigPath: s.store.Path(), Devices: d, States: s.states, LUTs: luts, Trash: trash, Profiles: p, Reads: s.reads, Activity: s.activity, CloseToTray: s.closeToTray, Startup: startup, View: s.view, DiscoveryError: s.discoveryError, Uploads: s.uploads, UploadEnabled: s.uploadEnabled})
 }
 func (s *DesktopService) Refresh() error {
 	return s.refresh(s.ctx)

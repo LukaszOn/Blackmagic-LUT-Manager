@@ -19,6 +19,8 @@ const polish = {
   "Simulated devices without USB access": "Symulowane urządzenia, bez komunikacji USB",
   "DEMO · no USB": "DEMO · bez USB",
   "Settings": "Ustawienia",
+  "About": "O aplikacji",
+  "Author": "Autor",
   "Opening…": "Otwieranie…",
   "Reading…": "Odczytywanie…",
   "Refresh": "Odśwież",

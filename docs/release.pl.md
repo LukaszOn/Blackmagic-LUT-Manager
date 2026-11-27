@@ -1,9 +1,9 @@
-# Blackmagic LUT Manager 0.13.3
+# Blackmagic LUT Manager 0.13.4
 
 Blackmagic LUT Manager to nieoficjalna aplikacja Windows do wgrywania LUT-ów przez USB do Micro Converter BiDirectional SDI/HDMI 12G. Aplikacja działa lokalnie. Do jej uruchomienia potrzebujesz Windows 10 lub 11 x64, WebView2 i zgodnego sterownika Blackmagic. Python jest zbędny. [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
 
 - **Portable** Rozpakuj ZIP i uruchom `LUTManager.exe`.
-- **Instalator** Uruchom `LUTManager-0.13.3-Setup.exe`. Program pojawi się w menu Start. Instalacja dotyczy bieżącego użytkownika.
+- **Instalator** Uruchom `LUTManager-0.13.4-Setup.exe`. Program pojawi się w menu Start. Instalacja dotyczy bieżącego użytkownika.
 
 Profile, ustawienia i kopie LUT-ów są w `%LOCALAPPDATA%\LUTManager`. Przed aktualizacją zamknij aplikację, również w zasobniku. Jeśli przenosisz EXE do innego katalogu, wyłącz autostart przed przeniesieniem i włącz go z nowej lokalizacji.
 

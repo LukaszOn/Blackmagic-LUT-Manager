@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.13.4
+
+- Dodano informację o autorze w **Ustawienia → O aplikacji**.
+
 ## 0.13.3
 
 - Ustawiono angielski jako domyślny język aplikacji, instalatora i dokumentacji.

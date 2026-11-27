@@ -1,6 +1,6 @@
 # Windows installer
 
-Run `LUTManager-0.13.3-Setup.exe`. Choose **English** or **Polish** when the installer starts. Setup installs the app for the current user in `%LOCALAPPDATA%\Programs\LUTManager` by default. It adds a Start menu shortcut. The desktop shortcut is optional.
+Run `LUTManager-0.13.4-Setup.exe`. Choose **English** or **Polish** when the installer starts. Setup installs the app for the current user in `%LOCALAPPDATA%\Programs\LUTManager` by default. It adds a Start menu shortcut. The desktop shortcut is optional.
 
 The app requires Windows 10 or 11 x64, WebView2 and a compatible Blackmagic MicroConverters driver. I tested driver version 12.2.1.0. Install WebView2 and the driver separately. [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
 
